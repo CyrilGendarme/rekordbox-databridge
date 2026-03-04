@@ -1,0 +1,3 @@
+[submodule "submodules/python-prodj-link"]
+	path = submodules/python-prodj-link
+	url = https://github.com/flesniak/python-prodj-link.git
