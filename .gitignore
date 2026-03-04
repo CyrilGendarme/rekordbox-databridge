@@ -1,0 +1,106 @@
+# ── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+
+# ── Virtual environments ──────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+.env
+*.env
+
+# ── Distribution / packaging ──────────────────────────────────────────────────
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+MANIFEST
+wheels/
+
+# ── Testing & coverage ────────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.cover
+.tox/
+.nox/
+
+# ── Type checking ─────────────────────────────────────────────────────────────
+.mypy_cache/
+.dmypy.json
+.pyre/
+.pytype/
+
+# ── Linting ───────────────────────────────────────────────────────────────────
+.ruff_cache/
+
+# ── IDE / editors ─────────────────────────────────────────────────────────────
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+*.swp
+*.swo
+*~
+.spyderproject.cfg
+.ropeproject/
+
+# ── OS generated ──────────────────────────────────────────────────────────────
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# ── Project: output folder ────────────────────────────────────────────────────
+output/*.log
+output/*.json
+output/*.csv
+output/*.txt
+# keep the module itself
+!output/to_stdout.py
+!output/__init__.py
+
+# ── Project: Rekordbox DB cache ───────────────────────────────────────────────
+# Temporary copies of master.db used for read-only access
+*.db-copy
+*.db-tmp
+master_copy.db
+
+# ── Project: Pioneer / ProDJ Link ─────────────────────────────────────────────
+# NFS-downloaded ANLZ files cached locally
+*.DAT
+*.EXT
+anlz_cache/
+
+# Network packet dumps (Wireshark / manual)
+*.pcap
+*.pcapng
+
+# ── Submodules ────────────────────────────────────────────────────────────────
+# Don't ignore submodule dirs themselves, but ignore their build artifacts
+submodules/python-prodj-link/__pycache__/
+submodules/python-prodj-link/**/__pycache__/
+submodules/python-prodj-link/**/*.py[cod]
+submodules/python-prodj-link/.pytest_cache/
+submodules/python-prodj-link/tests/blobs/*.bin
+
+# ── Logs ──────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Secrets / config ──────────────────────────────────────────────────────────
+config.local.py
+secrets.py
+.secrets
+*.pem
+*.key
