@@ -43,7 +43,6 @@ htmlcov/
 .ruff_cache/
 
 # ── IDE / editors ─────────────────────────────────────────────────────────────
-.vscode/
 .idea/
 *.sublime-project
 *.sublime-workspace
