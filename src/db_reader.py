@@ -106,6 +106,8 @@ class RekordboxDBReader:
     def __init__(self, db_path: Optional[str] = None):
         self.db_path = Path(db_path) if db_path else _default_db_path()
         self._conn = None
+        self._history_deck_col: Optional[str] = None
+        self._history_deck_col_checked = False
         logger.info("DB path: %s", self.db_path)
 
     # ------------------------------------------------------------------
@@ -178,7 +180,7 @@ class RekordboxDBReader:
     # Public API
     # ------------------------------------------------------------------
 
-    def get_track_by_id(self, track_id: int, player_number: int = 0) -> Optional[TrackInfo]:
+    def get_track_by_id(self, track_id: int) -> Optional[TrackInfo]:
         """Fetch full track metadata from the library by rekordbox track ID."""
         if not self._conn:
             logger.error("Not connected — call connect() first.")
@@ -196,7 +198,6 @@ class RekordboxDBReader:
         ]
 
         return TrackInfo(
-            player_number=player_number,
             track_id=track_id,
             title=row["Title"],
             artist=row["Artist"],
@@ -230,10 +231,13 @@ class RekordboxDBReader:
             logger.debug("get_history_watermark failed: %s", exc)
             return ""
 
-    def get_recent_history(self, limit: int = 4) -> list[dict]:
+    def get_recent_history(
+        self, limit: int = 4, since_time: Optional[str] = None
+    ) -> list[dict]:
         """
         Return the most recently played unique tracks from djmdSongHistory.
         Deduplicates by ContentID (keeps latest occurrence per track).
+        If since_time is provided, only includes rows with created_at >= since_time.
         Returns a list of dicts: {content_id, start_time, play_time}.
         Returns [] when the history table is empty — does NOT fall back to
         djmdContent (that table orders by metadata-edit time, not playback).
@@ -241,12 +245,34 @@ class RekordboxDBReader:
         if not self._conn:
             return []
         try:
-            rows = self._conn.execute(self.HISTORY_QUERY, (limit,)).fetchall()
+            deck_col = self._detect_history_deck_column()
+            deck_select = (
+                f", MAX({deck_col}) AS SourceDeck"
+                if deck_col
+                else ", NULL AS SourceDeck"
+            )
+            where_clause = "WHERE created_at >= ?" if since_time else ""
+            query = f"""
+                SELECT   ContentID,
+                         MAX(created_at)  AS StartTime,
+                         NULL             AS PlayTime
+                         {deck_select}
+                FROM     djmdSongHistory
+                {where_clause}
+                GROUP BY ContentID
+                ORDER BY MAX(created_at) DESC
+                LIMIT    ?
+            """
+            params = (since_time, limit) if since_time else (limit,)
+            rows = self._conn.execute(query, params).fetchall()
             result = [
                 {
                     "content_id": r["ContentID"],
                     "start_time": r["StartTime"],
-                    "play_time":  r["PlayTime"],
+                    "play_time": r["PlayTime"],
+                    "source_deck": (
+                        int(r["SourceDeck"]) if r["SourceDeck"] is not None else None
+                    ),
                 }
                 for r in rows
             ]
@@ -259,6 +285,38 @@ class RekordboxDBReader:
         except Exception as exc:
             logger.debug("get_recent_history failed: %s", exc)
             return []
+
+    def _detect_history_deck_column(self) -> Optional[str]:
+        """Return a djmdSongHistory column name that stores source deck, if available."""
+        if not self._conn:
+            return None
+        if self._history_deck_col_checked:
+            return self._history_deck_col
+
+        self._history_deck_col_checked = True
+        try:
+            rows = self._conn.execute("PRAGMA table_info(djmdSongHistory)").fetchall()
+            cols = {str(r["name"]).lower(): str(r["name"]) for r in rows}
+            for candidate in (
+                "playerno",
+                "playerid",
+                "playernum",
+                "deckno",
+                "deck_number",
+                "deviceno",
+                "device_number",
+            ):
+                if candidate in cols:
+                    self._history_deck_col = cols[candidate]
+                    logger.debug(
+                        "Detected history source-deck column: %s",
+                        self._history_deck_col,
+                    )
+                    break
+        except Exception as exc:
+            logger.debug("_detect_history_deck_column failed: %s", exc)
+
+        return self._history_deck_col
 
     def search_tracks(self, query: str, limit: int = 20) -> list[TrackInfo]:
         """Simple full-text search across title and artist."""
