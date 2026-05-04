@@ -1,13 +1,19 @@
 """
 Simple example: print every track change to stdout.
 """
+
 import time
 from src import RekordboxBridge
 from src.models import TrackInfo
 
+
 def handle_change(track: TrackInfo):
-    print(f"[Player {track.player_number}] {track.state.value.upper()}: "
-          f"{track.title} — {track.artist}  |  BPM {track.bpm}")
+    print(
+        f"{track.state.value.upper()}: "
+        f"{track.title} — {track.artist}  |  "
+        f"Last Played At {track.last_played_at or '?'}"
+    )
+
 
 bridge = RekordboxBridge()
 bridge.on_track_change = handle_change
