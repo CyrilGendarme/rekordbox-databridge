@@ -15,6 +15,8 @@ from rich.live import Live
 from rich.table import Table
 
 from src import RekordboxBridge
+from src.models import Session
+from src.session_handlers import save_session_to_txt
 from src.models import TrackInfo
 
 _LOG_LEVEL = getattr(logging, os.environ.get("PRODJ_LOG_LEVEL", "ERROR").upper(), logging.DEBUG)
@@ -140,7 +142,19 @@ def main():
     global _last_updated, _last_watermark
     console.print("[bold magenta]Rekordbox DataBridge[/] starting…\n")
 
-    bridge = RekordboxBridge()
+    use_session = os.environ.get("PRODJ_USE_SESSION", "0").lower() in {
+        "1",
+        "true",
+        "yes",
+        "on",
+    }
+    session = Session.now(on_session_end=save_session_to_txt) if use_session else None
+    if use_session:
+        console.log(f"[yellow]Session enabled[/] from {session.since_sql()}")
+    else:
+        console.log("[dim]Session disabled[/] (showing recent history without cutoff)")
+
+    bridge = RekordboxBridge(session=session)
     bridge.on_track_loaded  = _on_loaded
     bridge.on_track_playing = lambda t: console.log(f"[bold green]PLAYING[/] {t}")
     bridge.on_master_change = lambda t: console.log(f"[yellow]MASTER →[/] {t}")
