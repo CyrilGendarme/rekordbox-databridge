@@ -14,7 +14,7 @@ import logging
 import threading
 from typing import Callable, Dict, List, Optional
 
-from .models import TrackInfo, TrackState
+from .models import Session, TrackInfo, TrackState, history_utc_to_local_sql
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,7 @@ class ProDJLinkListener:
         self,
         on_track_update: Optional[Callable[[TrackInfo], None]] = None,
         db_reader=None,
+        session: Optional[Session] = None,
     ):
         self._players: Dict[int, TrackInfo] = {}
         self._lock       = threading.Lock()
@@ -43,6 +44,7 @@ class ProDJLinkListener:
         self.on_player_gone:  Optional[Callable[[int], None]]       = None
 
         self._db_reader  = db_reader
+        self.session = session
         self._stop_event = threading.Event()
         self._thread:    Optional[threading.Thread] = None
 
@@ -98,7 +100,31 @@ class ProDJLinkListener:
             logger.warning("_poll_once: could not connect to DB")
             return
 
-        history = self._db_reader.get_recent_history(limit=4)
+        since_time = self.session.since_sql_for_db() if self.session else None
+        history = self._db_reader.get_recent_history(limit=4, since_time=since_time)
+        logger.info(
+            "History fetch: rows=%d since=%s",
+            len(history),
+            since_time or "<none>",
+        )
+        if self.session:
+            filtered: List[dict] = []
+            for entry in history:
+                start_time_utc = entry.get("start_time")
+                start_time_local = history_utc_to_local_sql(start_time_utc)
+                allowed = self.session.allows(start_time_utc)
+                logger.info(
+                    "Session compare: start_utc=%s start_local=%s >= session_local=%s ? %s (content_id=%s)",
+                    start_time_utc,
+                    start_time_local,
+                    self.session.since_sql(),
+                    allowed,
+                    entry.get("content_id"),
+                )
+                if allowed:
+                    filtered.append(entry)
+            history = filtered
+            logger.info("History after session filter: rows=%d", len(history))
         watermark = self._db_reader.get_history_watermark()
         logger.debug("_poll_once: watermark=%d  last=%d  history=%s",
                      watermark, self._last_watermark,
@@ -122,14 +148,23 @@ class ProDJLinkListener:
             if not content_id:
                 logger.debug("_poll_once: rank %d has no content_id — skip", rank)
                 continue
-            track = self._db_reader.get_track_by_id(content_id, player_number=rank)
+            track = self._db_reader.get_track_by_id(content_id)
             if track is None:
                 logger.debug("_poll_once: get_track_by_id(%s) returned None — skip", content_id)
                 continue
-            track.player_number  = rank
+            track.history_rank   = rank
+            track.source_deck    = entry.get("source_deck")
             track.state          = TrackState.LOADED
-            track.last_played_at = entry.get("start_time")
+            track.last_played_at = history_utc_to_local_sql(entry.get("start_time")) or entry.get("start_time")
             fresh[rank] = track
+            logger.info(
+                "Loaded track rank=%d content_id=%s title=%s deck=%s played_at=%s",
+                rank,
+                track.track_id,
+                track.title,
+                track.source_deck,
+                track.last_played_at,
+            )
             logger.debug("_poll_once: rank %d => %s / %s", rank, track.title, track.artist)
 
         with self._lock:
