@@ -3,14 +3,16 @@ High-level façade:
   - ProDJLinkListener  — polls Rekordbox history from master.db
   - RekordboxDBReader  — provides get_recent_history / get_track_by_id
 """
+
 from __future__ import annotations
 
+from copy import deepcopy
 import logging
 import threading
-from typing import Callable, Dict, Optional
+from typing import Callable, Dict, List, Optional
 
 from .db_reader import RekordboxDBReader
-from .models import TrackInfo, TrackState
+from .models import Session, TrackInfo, TrackState
 from .prodj_listener import ProDJLinkListener
 
 logger = logging.getLogger(__name__)
@@ -28,16 +30,21 @@ class RekordboxBridge:
     on_master_change(track)  — not used in history mode (kept for API compat)
     """
 
-    def __init__(self, db_path: Optional[str] = None):
-        self._db  = RekordboxDBReader(db_path)
+    def __init__(
+        self, db_path: Optional[str] = None, session: Optional[Session] = None
+    ):
+        self._db = RekordboxDBReader(db_path)
+        self.session = session
         self._pdj = ProDJLinkListener(
             on_track_update=self._on_network_update,
             db_reader=self._db,
+            session=self.session,
         )
         self._lock = threading.Lock()
 
         self._prev_ids:    Dict[int, Optional[int]] = {}
         self._prev_states: Dict[int, TrackState]    = {}
+        self._session_tracks: List[TrackInfo] = []
         self.db_only = True
 
         self.on_track_change:  Optional[Callable[[TrackInfo], None]] = None
@@ -53,10 +60,24 @@ class RekordboxBridge:
         connected = self._db.connect()
         if not connected:
             logger.warning("DB not available — running without metadata.")
+        if self.session:
+            logger.info(
+                "Session started at %s (tracks before this are ignored)",
+                self.session.since_sql(),
+            )
+        else:
+            logger.info(
+                "Session filter disabled (showing recent history without cutoff)"
+            )
         self._pdj.start()
         logger.info("RekordboxBridge started ✓")
 
     def stop(self):
+        if self.session:
+            try:
+                self.session.end(list(self._session_tracks))
+            except Exception as exc:
+                logger.warning("Session end callback failed: %s", exc)
         self._pdj.stop()
         self._db.disconnect()
         logger.info("RekordboxBridge stopped.")
@@ -90,7 +111,7 @@ class RekordboxBridge:
 
     def _on_network_update(self, track: TrackInfo):
         """Called by the listener when the most-recent track changes."""
-        pnum = track.player_number   # rank 1 for most recent
+        pnum = track.history_rank or 1
 
         with self._lock:
             prev_id    = self._prev_ids.get(pnum)
@@ -99,8 +120,11 @@ class RekordboxBridge:
             is_new_track = track.track_id and track.track_id != prev_id
 
             if is_new_track:
-                enriched = self._db.get_track_by_id(track.track_id, pnum)
+                enriched = self._db.get_track_by_id(track.track_id)
                 if enriched:
+                    enriched.history_rank = track.history_rank
+                    enriched.source_deck = track.source_deck
+                    enriched.last_played_at = track.last_played_at
                     enriched.state       = track.state
                     enriched.bpm         = track.bpm
                     enriched.pitch       = track.pitch
@@ -109,6 +133,7 @@ class RekordboxBridge:
                     enriched.position_ms = track.position_ms
                     track = enriched
 
+                self._session_tracks.append(deepcopy(track))
                 self._prev_ids[pnum] = track.track_id
                 logger.info("New track in history: %s", track)
 
