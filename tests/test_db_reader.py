@@ -253,10 +253,10 @@ class TestGetTrackById(unittest.TestCase):
         track = self.reader.get_track_by_id(7)
         self.assertEqual(track.state, TrackState.LOADED)
 
-    def test_player_number_passed_through(self):
+    def test_history_rank_defaults_none(self):
         _seed_track(self.reader._conn, track_id=8)
-        track = self.reader.get_track_by_id(8, player_number=3)
-        self.assertEqual(track.player_number, 3)
+        track = self.reader.get_track_by_id(8)
+        self.assertIsNone(track.history_rank)
 
     def test_cue_points_included(self):
         _seed_track(self.reader._conn, track_id=9)
@@ -356,6 +356,30 @@ class TestGetRecentHistory(unittest.TestCase):
         result = self.reader.get_recent_history(limit=10)
         content_ids = [r["content_id"] for r in result]
         self.assertEqual(content_ids.count(1), 1)
+
+    def test_since_time_filters_out_older_tracks(self):
+        _seed_track(self.reader._conn, track_id=1)
+        _seed_track(
+            self.reader._conn,
+            track_id=2,
+            artist_id=2,
+            album_id=2,
+            genre_id=2,
+            label_id=2,
+        )
+        self.reader._conn.executemany(
+            "INSERT INTO djmdSongHistory (ID, ContentID, created_at) VALUES (?,?,?)",
+            [
+                ("u1", 1, "2025-01-01 11:59:59"),
+                ("u2", 2, "2025-01-01 12:00:01"),
+            ],
+        )
+        self.reader._conn.commit()
+        result = self.reader.get_recent_history(
+            limit=10,
+            since_time="2025-01-01 12:00:00",
+        )
+        self.assertEqual([r["content_id"] for r in result], [2])
 
 
 # ── RekordboxDBReader.get_history_watermark ──────────────────────────────

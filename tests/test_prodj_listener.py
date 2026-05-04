@@ -1,10 +1,11 @@
 """
 Tests for src/prodj_listener.py — DB-polling history listener.
 """
+from datetime import datetime
 import unittest
 from unittest.mock import MagicMock
 
-from src.models import TrackInfo, TrackState
+from src.models import Session, TrackInfo, TrackState
 from src.prodj_listener import ProDJLinkListener
 
 
@@ -23,7 +24,7 @@ def _fake_db(history: list, tracks: dict, watermark: str = "2025-01-01 12:00:00"
     db = MagicMock()
     db.get_recent_history.return_value = history
     db.get_history_watermark.return_value = watermark
-    db.get_track_by_id.side_effect = lambda cid, player_number=0: tracks.get(cid)
+    db.get_track_by_id.side_effect = lambda cid: tracks.get(cid)
     return db
 
 
@@ -32,7 +33,7 @@ def _history_entry(content_id: int) -> dict:
 
 
 def _track(content_id: int, rank: int = 1, title: str = "Track") -> TrackInfo:
-    return TrackInfo(player_number=rank, track_id=content_id, title=title)
+    return TrackInfo(history_rank=rank, track_id=content_id, title=title)
 
 
 # ── __init__ ───────────────────────────────────────────────────────────────────
@@ -161,7 +162,7 @@ class TestPollOnceChangeDetection(unittest.TestCase):
 
         db.get_history_watermark.return_value = "2025-01-01 12:00:01"
         db.get_recent_history.return_value = [_history_entry(20)]
-        db.get_track_by_id.side_effect = lambda cid, player_number=0: {20: t2}.get(cid)
+        db.get_track_by_id.side_effect = lambda cid: {20: t2}.get(cid)
         l._poll_once()
         cb.assert_called_once()
 
@@ -181,7 +182,7 @@ class TestPollOnceChangeDetection(unittest.TestCase):
 
         db.get_history_watermark.return_value = "2025-01-01 13:00:00"
         db.get_recent_history.return_value = [_history_entry(20), _history_entry(10)]
-        db.get_track_by_id.side_effect = lambda cid, player_number=0: {10: t1, 20: t2}.get(cid)
+        db.get_track_by_id.side_effect = lambda cid: {10: t1, 20: t2}.get(cid)
         l._poll_once()
         self.assertEqual(l._last_watermark, "2025-01-01 13:00:00")
 
@@ -198,17 +199,17 @@ class TestPollOncePlayers(unittest.TestCase):
         self.assertEqual(l._players[1].track_id, 10)
         self.assertEqual(l._players[2].track_id, 20)
 
-    def test_player_number_matches_rank(self):
+    def test_history_rank_matches_rank(self):
         entries = [_history_entry(i) for i in (1, 2, 3)]
-        tracks  = {i: TrackInfo(player_number=0, track_id=i) for i in (1, 2, 3)}
+        tracks = {i: TrackInfo(track_id=i) for i in (1, 2, 3)}
         db = _fake_db(entries, tracks)
         l  = _make_listener(db_reader=db)
         l._poll_once()
         for rank in (1, 2, 3):
-            self.assertEqual(l._players[rank].player_number, rank)
+            self.assertEqual(l._players[rank].history_rank, rank)
 
     def test_track_state_forced_to_loaded(self):
-        t = TrackInfo(player_number=1, track_id=5, state=TrackState.PLAYING)
+        t = TrackInfo(track_id=5, state=TrackState.PLAYING)
         db = _fake_db([_history_entry(5)], {5: t})
         l  = _make_listener(db_reader=db)
         l._poll_once()
@@ -230,10 +231,38 @@ class TestPollOncePlayers(unittest.TestCase):
 
         db.get_recent_history.return_value = [_history_entry(20)]
         db.get_history_watermark.return_value = "2025-01-01 13:00:00"  # advance so second poll fires
-        db.get_track_by_id.side_effect = lambda cid, player_number=0: {20: t2}.get(cid)
+        db.get_track_by_id.side_effect = lambda cid: {20: t2}.get(cid)
         l._poll_once()
         self.assertEqual(l._players[1].track_id, 20)
         self.assertEqual(len(l._players), 1)
+
+    def test_session_passes_since_time_to_db(self):
+        t = _track(10)
+        db = _fake_db([_history_entry(10)], {10: t})
+        session = Session(started_at=datetime(2025, 1, 1, 12, 0, 0))
+        l = ProDJLinkListener(db_reader=db, session=session)
+        l._poll_once()
+        db.get_recent_history.assert_called_once_with(
+            limit=4, since_time=session.since_sql_for_db()
+        )
+
+    def test_session_filters_entries_before_start(self):
+        old_entry = {
+            "content_id": 10,
+            "start_time": "2024-01-01 00:00:00",
+            "play_time": 120,
+        }
+        new_entry = {
+            "content_id": 20,
+            "start_time": "2025-01-01 13:00:00",
+            "play_time": 120,
+        }
+        db = _fake_db([new_entry, old_entry], {10: _track(10), 20: _track(20)})
+        session = Session(started_at=datetime(2025, 1, 1, 12, 0, 0))
+        l = ProDJLinkListener(db_reader=db, session=session)
+        l._poll_once()
+        self.assertEqual(len(l._players), 1)
+        self.assertEqual(l._players[1].track_id, 20)
 
 
 # ── _poll_once — callback ──────────────────────────────────────────────────────

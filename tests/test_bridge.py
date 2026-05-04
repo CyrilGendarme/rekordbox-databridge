@@ -10,11 +10,19 @@ from src.models import TrackInfo, TrackState
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
-def _track(player=1, track_id=10, state=TrackState.LOADED,
-           is_master=False, is_on_air=False,
-           bpm=128.0, pitch=0.0, position_ms=0):
+
+def _track(
+    rank=1,
+    track_id=10,
+    state=TrackState.LOADED,
+    is_master=False,
+    is_on_air=False,
+    bpm=128.0,
+    pitch=0.0,
+    position_ms=0,
+):
     return TrackInfo(
-        player_number=player,
+        history_rank=rank,
         track_id=track_id,
         state=state,
         is_master=is_master,
@@ -168,8 +176,8 @@ class TestDbEnrichment(unittest.TestCase):
 
     def test_db_called_on_new_track_id(self):
         bridge = _make_bridge()
-        bridge._on_network_update(_track(player=1, track_id=42))
-        bridge._db.get_track_by_id.assert_called_once_with(42, 1)
+        bridge._on_network_update(_track(rank=1, track_id=42))
+        bridge._db.get_track_by_id.assert_called_once_with(42)
 
     def test_db_not_called_for_same_track_id(self):
         bridge = _make_bridge()
@@ -182,15 +190,18 @@ class TestDbEnrichment(unittest.TestCase):
         """When DB returns enriched metadata, live playback fields are applied."""
         bridge = _make_bridge()
         enriched = TrackInfo(
-            player_number=1, track_id=42,
-            title="Enriched Title", artist="DB Artist",
-            state=TrackState.LOADED,   # will be overwritten
+            history_rank=1,
+            track_id=42,
+            title="Enriched Title",
+            artist="DB Artist",
+            state=TrackState.LOADED,  # will be overwritten
         )
         bridge._db.get_track_by_id.return_value = enriched
 
         live = _track(track_id=42, state=TrackState.PLAYING,
                       bpm=135.0, pitch=2.5, is_master=True,
                       is_on_air=True, position_ms=12000)
+        live.last_played_at = "2025-01-01 12:34:56"
         bridge.on_track_loaded = MagicMock()
         bridge._on_network_update(live)
 
@@ -203,6 +214,7 @@ class TestDbEnrichment(unittest.TestCase):
         self.assertTrue(delivered.is_master)
         self.assertTrue(delivered.is_on_air)
         self.assertEqual(delivered.position_ms, 12000)
+        self.assertEqual(delivered.last_played_at, "2025-01-01 12:34:56")
 
     def test_no_enrichment_when_db_returns_none(self):
         """When DB has no data, the original track goes through unchanged."""
@@ -223,16 +235,16 @@ class TestMasterPlayer(unittest.TestCase):
 
     def test_returns_master_track(self):
         bridge = _make_bridge()
-        master = TrackInfo(player_number=1, is_master=True)
-        slave  = TrackInfo(player_number=2, is_master=False)
+        master = TrackInfo(history_rank=1, is_master=True)
+        slave = TrackInfo(history_rank=2, is_master=False)
         bridge._pdj.active_players = {1: master, 2: slave}
         self.assertIs(bridge.master_player, master)
 
     def test_returns_none_when_no_master(self):
         bridge = _make_bridge()
         bridge._pdj.active_players = {
-            1: TrackInfo(player_number=1, is_master=False),
-            2: TrackInfo(player_number=2, is_master=False),
+            1: TrackInfo(history_rank=1, is_master=False),
+            2: TrackInfo(history_rank=2, is_master=False),
         }
         self.assertIsNone(bridge.master_player)
 
@@ -248,7 +260,7 @@ class TestActivePlayers(unittest.TestCase):
 
     def test_delegates_to_listener(self):
         bridge = _make_bridge()
-        expected = {1: TrackInfo(player_number=1), 2: TrackInfo(player_number=2)}
+        expected = {1: TrackInfo(history_rank=1), 2: TrackInfo(history_rank=2)}
         bridge._pdj.active_players = expected
         self.assertEqual(bridge.active_players, expected)
 

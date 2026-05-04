@@ -1,9 +1,9 @@
 """
 Tests for src/models.py — TrackState enum and TrackInfo dataclass.
 """
+from datetime import datetime
 import unittest
-from src.models import TrackInfo, TrackState
-
+from src.models import Session, TrackInfo, TrackState
 
 class TestTrackState(unittest.TestCase):
 
@@ -24,10 +24,13 @@ class TestTrackState(unittest.TestCase):
 class TestTrackInfoDefaults(unittest.TestCase):
 
     def setUp(self):
-        self.track = TrackInfo(player_number=1)
+        self.track = TrackInfo()
 
-    def test_player_number_required(self):
-        self.assertEqual(self.track.player_number, 1)
+    def test_history_rank_defaults_none(self):
+        self.assertIsNone(self.track.history_rank)
+
+    def test_source_deck_defaults_none(self):
+        self.assertIsNone(self.track.source_deck)
 
     def test_optional_fields_default_none(self):
         for attr in ("track_id", "title", "artist", "album", "genre",
@@ -50,8 +53,8 @@ class TestTrackInfoDefaults(unittest.TestCase):
 
     def test_cue_points_not_shared_between_instances(self):
         """Each instance must have its own cue_points list (mutable default)."""
-        a = TrackInfo(player_number=1)
-        b = TrackInfo(player_number=2)
+        a = TrackInfo()
+        b = TrackInfo()
         a.cue_points.append({"position_ms": 1000})
         self.assertEqual(b.cue_points, [])
 
@@ -60,29 +63,30 @@ class TestTrackInfoStr(unittest.TestCase):
 
     def test_str_with_all_fields(self):
         t = TrackInfo(
-            player_number=2,
+            history_rank=2,
             title="Test Track",
             artist="Test Artist",
             state=TrackState.PLAYING,
             bpm=128.5,
         )
         s = str(t)
-        self.assertIn("Player 2",      s)
+        self.assertIn("History #2", s)
         self.assertIn("Test Track",    s)
         self.assertIn("Test Artist",   s)
         self.assertIn("PLAYING",       s)
         self.assertIn("128.5",         s)
 
     def test_str_unknown_fallbacks(self):
-        t = TrackInfo(player_number=3, state=TrackState.EMPTY)
+        t = TrackInfo(state=TrackState.EMPTY)
         s = str(t)
+        self.assertIn("Track", s)
         self.assertIn("Unknown", s)       # title fallback
         self.assertIn("Unknown", s)       # artist fallback
         self.assertIn("EMPTY",   s)
         self.assertIn("?",       s)       # bpm fallback
 
     def test_str_partial_fields(self):
-        t = TrackInfo(player_number=1, title="Only Title", state=TrackState.PAUSED)
+        t = TrackInfo(title="Only Title", state=TrackState.PAUSED)
         s = str(t)
         self.assertIn("Only Title", s)
         self.assertIn("Unknown",    s)   # artist still unknown
@@ -91,12 +95,12 @@ class TestTrackInfoStr(unittest.TestCase):
 class TestTrackInfoMutation(unittest.TestCase):
 
     def test_state_can_be_changed(self):
-        t = TrackInfo(player_number=1, state=TrackState.LOADED)
+        t = TrackInfo(state=TrackState.LOADED)
         t.state = TrackState.PLAYING
         self.assertEqual(t.state, TrackState.PLAYING)
 
     def test_all_fields_assignable(self):
-        t = TrackInfo(player_number=1)
+        t = TrackInfo()
         t.track_id    = 42
         t.title       = "Title"
         t.artist      = "Artist"
@@ -110,6 +114,23 @@ class TestTrackInfoMutation(unittest.TestCase):
         self.assertEqual(t.track_id, 42)
         self.assertTrue(t.is_master)
         self.assertEqual(t.position_ms, 12345)
+
+
+class TestSession(unittest.TestCase):
+
+    def test_end_invokes_on_session_end_callback(self):
+        called = {"ok": False, "count": 0}
+
+        def cb(session, tracks):
+            called["ok"] = True
+            called["count"] = len(tracks)
+
+        s = Session(started_at=datetime(2026, 1, 1, 12, 0, 0), on_session_end=cb)
+        s.end([TrackInfo(track_id=1), TrackInfo(track_id=2)])
+
+        self.assertTrue(called["ok"])
+        self.assertEqual(called["count"], 2)
+        self.assertIsNotNone(s.ended_at)
 
 
 if __name__ == "__main__":
