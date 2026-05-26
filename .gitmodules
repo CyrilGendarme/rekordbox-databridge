@@ -1,6 +1,3 @@
-[submodule "submodules/smb-template"]
-	path = submodules/smb-template
-	url = git@github.com:CyrilGendarme/smb-template.git
 [submodule "submodules/ssh-event-push"]
 	path = submodules/ssh-event-push
 	url = git@github.com:CyrilGendarme/ssh-event-push.git
