@@ -1,5 +1,5 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk
 from .theme import apply_theme, BG, BG_PANEL, ACCENT,  FG_DIM, BORDER, FONT_TITLE, FONT_MONO_SM
 
 
@@ -59,23 +59,6 @@ class MainWindow:
             status_bar, text="v1.0",
             bg=BG_PANEL, fg=ACCENT, font=FONT_MONO_SM,
         ).pack(side=tk.RIGHT, padx=14)
-
-    # ── Public API (called by AppController) ─────────────────────────────
-
-    def set_status(self, message: str):
-        self._status_var.set(message)
-
-    def set_tracks(self, tracks):
-        self.tracks_tab.set_tracks(tracks)
-
-    def show_info(self, title: str, message: str):
-        messagebox.showinfo(title, message, parent=self.root)
-
-    def show_error(self, title: str, message: str):
-        messagebox.showerror(title, message, parent=self.root)
-
-    def show_warning(self, title: str, message: str):
-        messagebox.showwarning(title, message, parent=self.root)
 
     def run(self):
         self.root.mainloop()
