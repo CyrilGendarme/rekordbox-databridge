@@ -1,0 +1,3 @@
+[submodule "submodules/smb-template"]
+	path = submodules/smb-template
+	url = git@github.com:CyrilGendarme/smb-template.git
