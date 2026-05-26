@@ -5,6 +5,7 @@ from datetime import datetime
 import os
 import json
 import platform
+import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -28,10 +29,6 @@ class TracksTab:
         self._default_session_log_dir = os.environ.get(
             "PRODJ_LOCAL_LOG_DIR", "output/session_logs"
         )
-        self._smb_log_dir = os.environ.get(
-            "PRODJ_SMB_LOG_DIR",
-            os.environ.get("PRODJ_SESSION_LOG_DIR", "Z:/rekordbox/session_logs"),
-        )
 
         settings = self._load_settings()
         default_to_log = self._env_enabled("PRODJ_USE_SESSION", False)
@@ -39,10 +36,17 @@ class TracksTab:
             value=bool(settings.get("to_log_file", default_to_log))
         )
         self._to_table_var = tk.BooleanVar(value=bool(settings.get("to_table", True)))
-        self._to_smb_var = tk.BooleanVar(value=bool(settings.get("to_smb", False)))
+        self._to_ssh_push_var = tk.BooleanVar(
+            value=bool(settings.get("to_ssh_push", False))
+        )
         self._to_console_var = tk.BooleanVar(
             value=bool(settings.get("to_console", False))
         )
+        self._ssh_event_target = str(
+            settings.get("ssh_event_target")
+            or os.environ.get("PRODJ_SSH_EVENT_TARGET", "eventpipe@127.0.0.1")
+        ).strip()
+        self._ssh_setup_prompt_shown = False
 
         session_log_dir = str(
             settings.get("local_log_dir")
@@ -83,8 +87,8 @@ class TracksTab:
         ).pack(side=tk.LEFT, padx=(0, 8))
         ttk.Checkbutton(
             output_controls,
-            text="to smb",
-            variable=self._to_smb_var,
+            text="to ssh event push",
+            variable=self._to_ssh_push_var,
             command=self._on_outputs_changed,
         ).pack(side=tk.LEFT, padx=(0, 8))
         ttk.Checkbutton(
@@ -126,12 +130,12 @@ class TracksTab:
         self.session_log_dir_label.pack(side=tk.LEFT, fill=tk.X, expand=True)
         self._session_log_dir_var.trace_add("write", self._on_session_log_dir_var_changed)
 
-        self.smb_log_dir_label = ttk.Label(
+        self.ssh_target_label = ttk.Label(
             controls,
-            text=f"SMB target: {self._smb_log_dir}",
+            text=f"SSH target: {self._ssh_event_target}",
             foreground="gray",
         )
-        self.smb_log_dir_label.pack(side=tk.RIGHT, padx=(8, 0))
+        self.ssh_target_label.pack(side=tk.RIGHT, padx=(8, 0))
 
         self.scroll = ScrollableFrame(container)
         self.scroll.pack(fill=tk.BOTH, expand=True)
@@ -165,13 +169,13 @@ class TracksTab:
         if self._running:
             return
 
-        if self._to_smb_var.get():
-            self._set_status("Ensuring SMB share is ready...", "gray")
+        if self._to_ssh_push_var.get():
+            self._set_status("Ensuring SSH event push is ready...", "gray")
             self._safe_update_idletasks()
-            ok, message = self._ensure_smb_share_ready()
+            ok, message = self._ensure_ssh_event_push_ready()
             if not ok:
-                self._set_status(f"SMB setup failed: {message}", "red")
-                self._prompt_smb_admin_setup(message)
+                self._set_status(f"SSH event push setup failed: {message}", "red")
+                self._prompt_ssh_setup(message)
                 return
 
         # A new start always begins with a clean view.
@@ -184,8 +188,7 @@ class TracksTab:
             except Exception:
                 pass
 
-        use_session = self._to_log_file_var.get() or self._to_smb_var.get()
-        session_log_dir = self._get_session_log_dir()
+        use_session = self._to_log_file_var.get()
         try:
             self._save_settings()
         except OSError:
@@ -197,6 +200,7 @@ class TracksTab:
 
         self._bridge.start()
         self._running = True
+        self._ssh_setup_prompt_shown = False
         self._set_status("Live view running", "green")
         self._set_action_button_text("Stop")
         self._refresh_from_bridge()
@@ -249,19 +253,15 @@ class TracksTab:
                 )
             if self._to_console_var.get():
                 self._emit_console_dashboard(players)
+            if self._to_ssh_push_var.get():
+                self._emit_ssh_event_push(players)
 
         try:
             self._refresh_job_id = self.parent.after(400, self._refresh_from_bridge)
         except tk.TclError:
             self._refresh_job_id = None
 
-    def _ensure_smb_share_ready(self) -> tuple[bool, str]:
-        writable, reason = self._probe_output_dir_writable(self._smb_log_dir)
-        if writable:
-            return True, "smb target writable"
-        return False, f"SMB target not writable ({reason})"
-
-    def _prompt_smb_admin_setup(self, reason: str):
+    def _ensure_ssh_event_push_ready(self) -> tuple[bool, str]:
         root_dir = Path(__file__).resolve().parents[2]
         system = platform.system()
 
@@ -269,68 +269,156 @@ class TracksTab:
             script = (
                 root_dir
                 / "submodules"
-                / "smb-template"
-                / "scripts"
+                / "ssh-event-push"
                 / "windows"
-                / "server"
-                / "create-smb-share.ps1"
-            )
-            share_name = os.environ.get("PRODJ_SMB_SHARE_NAME", "LabShare")
-            share_path = os.environ.get("PRODJ_SMB_SHARE_PATH", r"C:\SMB\LabShare")
-            share_user = os.environ.get("PRODJ_SMB_SHARE_USER", "smbuser")
-            allowed_subnet = os.environ.get(
-                "PRODJ_SMB_ALLOWED_SUBNET", "192.168.1.0/24"
-            )
-            command_hint = (
-                f"Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass\n"
-                f"& '{script}' -ShareName '{share_name}' -SharePath '{share_path}' "
-                f"-ShareUser '{share_user}' -SharePassword '<password>' -AllowedSubnet '{allowed_subnet}'"
+                / "client-send.ps1"
             )
         elif system == "Linux":
             script = (
-                root_dir
-                / "submodules"
-                / "smb-template"
-                / "scripts"
-                / "linux"
-                / "server"
-                / "create-smb-share.sh"
-            )
-            share_name = os.environ.get("PRODJ_SMB_SHARE_NAME", "LabShare")
-            share_path = os.environ.get("PRODJ_SMB_SHARE_PATH", "/srv/samba/labshare")
-            share_user = os.environ.get("PRODJ_SMB_SHARE_USER", "smbuser")
-            allowed_subnet = os.environ.get(
-                "PRODJ_SMB_ALLOWED_SUBNET", "192.168.1.0/24"
-            )
-            command_hint = (
-                f"sudo bash '{script}' --share-name '{share_name}' --share-path '{share_path}' "
-                f"--share-user '{share_user}' --share-password '<password>' --allowed-subnet '{allowed_subnet}'"
+                root_dir / "submodules" / "ssh-event-push" / "linux" / "client-send.sh"
             )
         else:
-            command_hint = "Unsupported OS for automatic SMB setup instructions."
+            return False, f"unsupported OS: {system}"
+
+        if not self._ssh_event_target:
+            return False, "PRODJ_SSH_EVENT_TARGET is empty"
+
+        if not script.exists():
+            return False, f"client-send script not found: {script}"
+
+        return True, "ok"
+
+    def _prompt_ssh_setup(self, reason: str):
+        if self._ssh_setup_prompt_shown:
+            return
+        self._ssh_setup_prompt_shown = True
+
+        root_dir = Path(__file__).resolve().parents[2]
+        system = platform.system()
+
+        if system == "Windows":
+            server_setup = (
+                root_dir
+                / "submodules"
+                / "ssh-event-push"
+                / "windows"
+                / "server-setup.ps1"
+            )
+            client_setup = (
+                root_dir
+                / "submodules"
+                / "ssh-event-push"
+                / "windows"
+                / "client-setup.ps1"
+            )
+            command_hint = (
+                "Run in an elevated PowerShell for server setup, then normal shell for client setup.\n\n"
+                f"Server:\n& '{server_setup}'\n\n"
+                f"Client:\n& '{client_setup}' -Server '{self._ssh_event_target}'"
+            )
+        elif system == "Linux":
+            server_setup = (
+                root_dir / "submodules" / "ssh-event-push" / "linux" / "server-setup.sh"
+            )
+            client_setup = (
+                root_dir / "submodules" / "ssh-event-push" / "linux" / "client-setup.sh"
+            )
+            command_hint = (
+                "Run these commands:\n\n"
+                f"sudo bash '{server_setup}'\n"
+                f"bash '{client_setup}' '{self._ssh_event_target}'"
+            )
+        else:
+            command_hint = "Unsupported OS for setup instructions."
 
         message = (
-            f"SMB target is not available:\n{self._smb_log_dir}\n\n"
+            f"SSH event target is not available:\n{self._ssh_event_target}\n\n"
             f"Reason: {reason}\n\n"
-            "Please run the SMB server setup script with administrator/root rights, then retry Start.\n\n"
+            "Please run ssh-event-push setup scripts, then retry Start.\n\n"
             f"Suggested command:\n{command_hint}"
         )
-        self._show_copyable_message("SMB setup required", message)
+        self._show_copyable_message("SSH event push setup required", message)
 
-    @staticmethod
-    def _probe_output_dir_writable(path_str: str) -> tuple[bool, str]:
-        try:
-            target = Path(path_str)
-            target.mkdir(parents=True, exist_ok=True)
-            probe = (
-                target
-                / f".write_probe_{os.getpid()}_{int(datetime.now().timestamp())}.tmp"
+    def _emit_ssh_event_push(self, players: Dict[int, TrackInfo]):
+        if not players:
+            return
+
+        rank = min(players)
+        track = players[rank]
+        event = json.dumps(
+            {
+                "type": "track_update",
+                "rank": rank,
+                "track_id": track.track_id,
+                "title": track.title,
+                "artist": track.artist,
+                "state": track.state.value,
+                "played_at": track.last_played_at,
+            },
+            ensure_ascii=True,
+        )
+
+        root_dir = Path(__file__).resolve().parents[2]
+        system = platform.system()
+
+        if system == "Windows":
+            script = (
+                root_dir
+                / "submodules"
+                / "ssh-event-push"
+                / "windows"
+                / "client-send.ps1"
             )
-            probe.write_text("ok\n", encoding="utf-8")
-            probe.unlink(missing_ok=True)
-            return True, "ok"
+            cmd = [
+                "powershell",
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                str(script),
+                "-Server",
+                self._ssh_event_target,
+                "-Event",
+                event,
+            ]
+        elif system == "Linux":
+            script = (
+                root_dir / "submodules" / "ssh-event-push" / "linux" / "client-send.sh"
+            )
+            cmd = ["bash", str(script), self._ssh_event_target, event]
+        else:
+            self._set_status(f"SSH push skipped (unsupported OS: {system})", "orange")
+            return
+
+        if not script.exists():
+            self._set_status("SSH push skipped (client-send script missing)", "orange")
+            if not self._ssh_setup_prompt_shown:
+                self._prompt_ssh_setup("client-send script missing")
+            return
+
+        try:
+            result = subprocess.run(
+                cmd,
+                cwd=str(root_dir),
+                text=True,
+                capture_output=True,
+                timeout=15,
+            )
         except Exception as exc:
-            return False, str(exc)
+            self._set_status(f"SSH push error: {exc}", "red")
+            if not self._ssh_setup_prompt_shown:
+                self._prompt_ssh_setup(str(exc))
+            return
+
+        if result.returncode != 0:
+            stderr = (result.stderr or "").strip()
+            stdout = (result.stdout or "").strip()
+            details = stderr or stdout or f"exit code {result.returncode}"
+            lines = [line.strip() for line in details.splitlines() if line.strip()]
+            reason = lines[-1] if lines else f"exit code {result.returncode}"
+            self._set_status(f"SSH push failed: {reason}", "red")
+            if not self._ssh_setup_prompt_shown:
+                self._prompt_ssh_setup(reason)
 
     def _render_tracks(self, players: Dict[int, TrackInfo]):
         self._clear_cards(reset_signature=False)
@@ -436,9 +524,6 @@ class TracksTab:
         if self._to_log_file_var.get():
             save_session_to_txt(session, tracks, self._get_session_log_dir())
 
-        if self._to_smb_var.get():
-            save_session_to_txt(session, tracks, self._smb_log_dir)
-
     @staticmethod
     def _env_enabled(name: str, default: bool) -> bool:
         value = os.environ.get(name)
@@ -470,7 +555,8 @@ class TracksTab:
             "local_log_dir": self._get_session_log_dir(),
             "to_log_file": self._to_log_file_var.get(),
             "to_table": self._to_table_var.get(),
-            "to_smb": self._to_smb_var.get(),
+            "to_ssh_push": self._to_ssh_push_var.get(),
+            "ssh_event_target": self._ssh_event_target,
             "to_console": self._to_console_var.get(),
         }
         self._settings_path.write_text(
@@ -533,7 +619,7 @@ class TracksTab:
 
         ttk.Label(
             container,
-            text="SMB setup is required before continuing. You can copy this text:",
+            text="Remote push setup is required before continuing. You can copy this text:",
         ).pack(anchor="w", pady=(0, 8))
 
         text_frame = ttk.Frame(container)
@@ -556,7 +642,7 @@ class TracksTab:
             try:
                 dialog.clipboard_clear()
                 dialog.clipboard_append(message)
-                self._set_status("SMB setup command copied to clipboard", "green")
+                self._set_status("Setup command copied to clipboard", "green")
             except tk.TclError:
                 pass
 

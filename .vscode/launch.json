@@ -103,7 +103,7 @@
       "justMyCode": false
     },
     {
-      "name": "Run DataBridge GUI (Session ON -> SMB Z: logs)",
+      "name": "Run DataBridge GUI (SSH Event Push)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/gui_app.py",
@@ -111,13 +111,12 @@
       "cwd": "${workspaceFolder}",
       "env": {
         "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
-        "PRODJ_USE_SESSION": "1",
-        "PRODJ_SESSION_LOG_DIR": "Z:/rekordbox/session_logs"
+        "PRODJ_SSH_EVENT_TARGET": "eventpipe@127.0.0.1"
       },
       "justMyCode": false
     },
     {
-      "name": "Run DataBridge GUI (Session ON -> SMB custom logs)",
+      "name": "Run DataBridge GUI (SSH Event Push custom target)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/gui_app.py",
@@ -125,18 +124,17 @@
       "cwd": "${workspaceFolder}",
       "env": {
         "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
-        "PRODJ_USE_SESSION": "1",
-        "PRODJ_SESSION_LOG_DIR": "${input:smbLogDir}"
+        "PRODJ_SSH_EVENT_TARGET": "${input:sshEventTarget}"
       },
       "justMyCode": false
     }
   ],
   "inputs": [
     {
-      "id": "smbLogDir",
+      "id": "sshEventTarget",
       "type": "promptString",
-      "description": "SMB log directory (example: Z:/rekordbox/session_logs)",
-      "default": "Z:/rekordbox/session_logs"
+      "description": "SSH event target (example: eventpipe@192.168.1.10)",
+      "default": "eventpipe@127.0.0.1"
     }
   ]
 }
