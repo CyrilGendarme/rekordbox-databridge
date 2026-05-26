@@ -101,6 +101,42 @@
         "PRODJ_USE_SESSION": "1"
       },
       "justMyCode": false
+    },
+    {
+      "name": "Run DataBridge GUI (Session ON -> SMB Z: logs)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/gui_app.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "PRODJ_USE_SESSION": "1",
+        "PRODJ_SESSION_LOG_DIR": "Z:/rekordbox/session_logs"
+      },
+      "justMyCode": false
+    },
+    {
+      "name": "Run DataBridge GUI (Session ON -> SMB custom logs)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/gui_app.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "PRODJ_USE_SESSION": "1",
+        "PRODJ_SESSION_LOG_DIR": "${input:smbLogDir}"
+      },
+      "justMyCode": false
+    }
+  ],
+  "inputs": [
+    {
+      "id": "smbLogDir",
+      "type": "promptString",
+      "description": "SMB log directory (example: Z:/rekordbox/session_logs)",
+      "default": "Z:/rekordbox/session_logs"
     }
   ]
 }
