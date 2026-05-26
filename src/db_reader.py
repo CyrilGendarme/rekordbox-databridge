@@ -286,6 +286,19 @@ class RekordboxDBReader:
             logger.debug("get_recent_history failed: %s", exc)
             return []
 
+    def get_latest_mixer_session(self) -> Optional[dict]:
+        """Return the latest djmdMixerSession row for recording-state probing."""
+        if not self._conn:
+            return None
+        try:
+            row = self._conn.execute(
+                "SELECT rowid AS probe_rowid, * FROM djmdMixerSession ORDER BY rowid DESC LIMIT 1"
+            ).fetchone()
+            return dict(row) if row else None
+        except Exception as exc:
+            logger.debug("get_latest_mixer_session failed: %s", exc)
+            return None
+
     def _detect_history_deck_column(self) -> Optional[str]:
         """Return a djmdSongHistory column name that stores source deck, if available."""
         if not self._conn:

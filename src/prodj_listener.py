@@ -42,6 +42,8 @@ class ProDJLinkListener:
 
         self.on_track_update: Optional[Callable[[TrackInfo], None]] = on_track_update
         self.on_player_gone:  Optional[Callable[[int], None]]       = None
+        self.on_recording_started: Optional[Callable[[dict], None]] = None
+        self.on_recording_stopped: Optional[Callable[[dict], None]] = None
 
         self._db_reader  = db_reader
         self.session = session
@@ -52,6 +54,8 @@ class ProDJLinkListener:
         # Advances whenever Rekordbox records a new play row.
         # More reliable than rb_local_usn which also advances on metadata edits.
         self._last_watermark: str = ""
+        self._last_mixer_signature: Optional[tuple] = None
+        self._recording_active: Optional[bool] = None
 
     # ------------------------------------------------------------------
     # Public API
@@ -100,6 +104,8 @@ class ProDJLinkListener:
             logger.warning("_poll_once: could not connect to DB")
             return
 
+        self._poll_mixer_session()
+
         since_time = self.session.since_sql_for_db() if self.session else None
         history = self._db_reader.get_recent_history(limit=4, since_time=since_time)
         logger.info(
@@ -125,8 +131,8 @@ class ProDJLinkListener:
                     filtered.append(entry)
             history = filtered
             logger.info("History after session filter: rows=%d", len(history))
-        watermark = self._db_reader.get_history_watermark()
-        logger.debug("_poll_once: watermark=%d  last=%d  history=%s",
+        watermark = str(self._db_reader.get_history_watermark() or "")
+        logger.debug("_poll_once: watermark=%s  last=%s  history=%s",
                      watermark, self._last_watermark,
                      [e["content_id"] for e in history])
 
@@ -138,7 +144,7 @@ class ProDJLinkListener:
             logger.debug("_poll_once: watermark unchanged — skipping")
             return
 
-        logger.debug("_poll_once: watermark advanced %d -> %d",
+        logger.debug("_poll_once: watermark advanced %s -> %s",
                      self._last_watermark, watermark)
         self._last_watermark = watermark
 
@@ -173,3 +179,77 @@ class ProDJLinkListener:
         # Fire callback for rank-1 (most recent) when it changes
         if fresh and self.on_track_update:
             self.on_track_update(fresh[1])
+
+    def _poll_mixer_session(self):
+        mixer_session = self._db_reader.get_latest_mixer_session()
+        if not mixer_session:
+            return
+
+        signature = tuple(sorted((str(k), repr(v)) for k, v in mixer_session.items()))
+        if signature != self._last_mixer_signature:
+            self._last_mixer_signature = signature
+            logger.info("Mixer session probe: %s", mixer_session)
+
+        is_active = self._infer_recording_active(mixer_session)
+        if is_active is None:
+            logger.debug("Mixer session recording state could not be inferred")
+            return
+
+        if self._recording_active is None:
+            self._recording_active = is_active
+            logger.info("Recording initial state: %s", "active" if is_active else "inactive")
+            return
+
+        if is_active == self._recording_active:
+            return
+
+        self._recording_active = is_active
+        if is_active:
+            logger.info("Recording activated")
+            if self.on_recording_started:
+                self.on_recording_started(mixer_session)
+        else:
+            logger.info("Recording deactivated")
+            if self.on_recording_stopped:
+                self.on_recording_stopped(mixer_session)
+
+    @staticmethod
+    def _infer_recording_active(mixer_session: dict) -> Optional[bool]:
+        fields = {str(key).lower(): value for key, value in mixer_session.items()}
+
+        for key in (
+            "endtime",
+            "end_time",
+            "stoptime",
+            "stop_time",
+            "finishtime",
+            "finish_time",
+            "endedat",
+            "ended_at",
+        ):
+            if key in fields:
+                value = fields[key]
+                return value in (None, "")
+
+        for key in ("isrecording", "recording", "isactive", "active"):
+            if key in fields:
+                value = fields[key]
+                if isinstance(value, bool):
+                    return value
+                if isinstance(value, (int, float)):
+                    return bool(value)
+                normalized = str(value).strip().lower()
+                if normalized in {"1", "true", "yes", "on", "active", "recording", "started", "running"}:
+                    return True
+                if normalized in {"0", "false", "no", "off", "inactive", "stopped", "ended", "finished"}:
+                    return False
+
+        for key in ("status", "state", "recordstatus", "sessionstatus"):
+            if key in fields:
+                normalized = str(fields[key]).strip().lower()
+                if normalized in {"active", "recording", "started", "running"}:
+                    return True
+                if normalized in {"inactive", "stopped", "ended", "finished"}:
+                    return False
+
+        return None

@@ -51,6 +51,11 @@ class RekordboxBridge:
         self.on_track_loaded:  Optional[Callable[[TrackInfo], None]] = None
         self.on_track_playing: Optional[Callable[[TrackInfo], None]] = None
         self.on_master_change: Optional[Callable[[TrackInfo], None]] = None
+        self.on_recording_started: Optional[Callable[[dict], None]] = None
+        self.on_recording_stopped: Optional[Callable[[dict], None]] = None
+
+        self._pdj.on_recording_started = self._on_recording_started
+        self._pdj.on_recording_stopped = self._on_recording_stopped
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -151,3 +156,11 @@ class RekordboxBridge:
 
         if self.on_track_change:
             self.on_track_change(track)
+
+    def _on_recording_started(self, mixer_session: dict):
+        if self.on_recording_started:
+            self.on_recording_started(mixer_session)
+
+    def _on_recording_stopped(self, mixer_session: dict):
+        if self.on_recording_stopped:
+            self.on_recording_stopped(mixer_session)

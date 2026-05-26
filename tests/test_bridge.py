@@ -299,5 +299,28 @@ class TestLifecycle(unittest.TestCase):
             self.fail(f"start() raised unexpectedly: {exc}")
 
 
+class TestRecordingCallbacks(unittest.TestCase):
+
+    def test_recording_started_forwarded_from_listener(self):
+        bridge = _make_bridge()
+        cb = MagicMock()
+        bridge.on_recording_started = cb
+
+        payload = {"probe_rowid": 1, "EndTime": None}
+        bridge._on_recording_started(payload)
+
+        cb.assert_called_once_with(payload)
+
+    def test_recording_stopped_forwarded_from_listener(self):
+        bridge = _make_bridge()
+        cb = MagicMock()
+        bridge.on_recording_stopped = cb
+
+        payload = {"probe_rowid": 2, "EndTime": "2025-01-01 11:30:00"}
+        bridge._on_recording_stopped(payload)
+
+        cb.assert_called_once_with(payload)
+
+
 if __name__ == "__main__":
     unittest.main()

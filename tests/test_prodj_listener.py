@@ -24,6 +24,7 @@ def _fake_db(history: list, tracks: dict, watermark: str = "2025-01-01 12:00:00"
     db = MagicMock()
     db.get_recent_history.return_value = history
     db.get_history_watermark.return_value = watermark
+    db.get_latest_mixer_session.return_value = None
     db.get_track_by_id.side_effect = lambda cid: tracks.get(cid)
     return db
 
@@ -263,6 +264,53 @@ class TestPollOncePlayers(unittest.TestCase):
         l._poll_once()
         self.assertEqual(len(l._players), 1)
         self.assertEqual(l._players[1].track_id, 20)
+
+
+class TestMixerSessionProbe(unittest.TestCase):
+
+    def test_first_observed_active_state_does_not_fire_started(self):
+        db = _fake_db([], {})
+        db.get_latest_mixer_session.return_value = {"probe_rowid": 1, "EndTime": None}
+        l = _make_listener(db_reader=db)
+        l.on_recording_started = MagicMock()
+        l._poll_once()
+        l.on_recording_started.assert_not_called()
+
+    def test_started_callback_fires_when_recording_activates(self):
+        db = _fake_db([], {})
+        l = _make_listener(db_reader=db)
+        l.on_recording_started = MagicMock()
+
+        db.get_latest_mixer_session.return_value = {
+            "probe_rowid": 1,
+            "EndTime": "2025-01-01 11:00:00",
+        }
+        l._poll_once()
+
+        db.get_latest_mixer_session.return_value = {"probe_rowid": 2, "EndTime": None}
+        l._poll_once()
+
+        l.on_recording_started.assert_called_once_with(
+            {"probe_rowid": 2, "EndTime": None}
+        )
+
+    def test_stopped_callback_fires_when_recording_deactivates(self):
+        db = _fake_db([], {})
+        l = _make_listener(db_reader=db)
+        l.on_recording_stopped = MagicMock()
+
+        db.get_latest_mixer_session.return_value = {"probe_rowid": 1, "EndTime": None}
+        l._poll_once()
+
+        db.get_latest_mixer_session.return_value = {
+            "probe_rowid": 2,
+            "EndTime": "2025-01-01 11:30:00",
+        }
+        l._poll_once()
+
+        l.on_recording_stopped.assert_called_once_with(
+            {"probe_rowid": 2, "EndTime": "2025-01-01 11:30:00"}
+        )
 
 
 # ── _poll_once — callback ──────────────────────────────────────────────────────

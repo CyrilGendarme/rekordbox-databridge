@@ -158,6 +158,8 @@ def main():
     bridge.on_track_loaded  = _on_loaded
     bridge.on_track_playing = lambda t: console.log(f"[bold green]PLAYING[/] {t}")
     bridge.on_master_change = lambda t: console.log(f"[yellow]MASTER →[/] {t}")
+    bridge.on_recording_started = lambda s: console.log("foo: recording started")
+    bridge.on_recording_stopped = lambda s: console.log("foo: recording stopped")
 
     def _shutdown(sig, frame):
         console.print("\n[red]Shutting down…[/]")
