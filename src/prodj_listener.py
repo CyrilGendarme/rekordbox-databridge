@@ -41,7 +41,6 @@ class ProDJLinkListener:
         self.db_only     = True
 
         self.on_track_update: Optional[Callable[[TrackInfo], None]] = on_track_update
-        self.on_player_gone:  Optional[Callable[[int], None]]       = None
         self.on_recording_started: Optional[Callable[[dict], None]] = None
         self.on_recording_stopped: Optional[Callable[[dict], None]] = None
 

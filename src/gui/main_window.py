@@ -1,6 +1,5 @@
 import tkinter as tk
 from tkinter import ttk, messagebox
-from typing import Optional, Callable
 from .theme import apply_theme, BG, BG_PANEL, ACCENT,  FG_DIM, BORDER, FONT_TITLE, FONT_MONO_SM
 
 

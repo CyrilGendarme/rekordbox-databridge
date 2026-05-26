@@ -13,6 +13,4 @@ class InfoLabel(ttk.Label):
 class HeaderLabel(ttk.Label):
     """Section header label."""
     def __init__(self, parent, text="", size=11, **kwargs):
-        from tkinter.font import Font
         super().__init__(parent, text=text, style="Accent.TLabel", **kwargs)
-
