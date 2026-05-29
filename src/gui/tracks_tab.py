@@ -12,8 +12,7 @@ from typing import Dict, List, Optional
 from .widgets import InfoLabel, ScrollableFrame
 from ..bridge import RekordboxBridge
 from ..models import Session, TrackInfo
-from ..session_handlers import save_session_to_txt
-
+from ..session_handlers import save_session_to_files
 
 class TracksTab:
     """Tracks tab showing recently played tracks in a live in-app view."""
@@ -32,7 +31,8 @@ class TracksTab:
 
         settings = self._load_settings()
         default_to_log = self._env_enabled("PRODJ_USE_SESSION", False)
-        self._to_log_file_var = tk.BooleanVar(
+        # Keep backward compatibility with older GUI setting key: to_log_file.
+        self._to_session_files_var = tk.BooleanVar(
             value=bool(settings.get("to_log_file", default_to_log))
         )
         self._to_table_var = tk.BooleanVar(value=bool(settings.get("to_table", True)))
@@ -75,8 +75,8 @@ class TracksTab:
         ttk.Label(output_controls, text="Outputs:").pack(side=tk.LEFT, padx=(0, 8))
         ttk.Checkbutton(
             output_controls,
-            text="to log file",
-            variable=self._to_log_file_var,
+            text="to session files (json+xml)",
+            variable=self._to_session_files_var,
             command=self._on_outputs_changed,
         ).pack(side=tk.LEFT, padx=(0, 8))
         ttk.Checkbutton(
@@ -188,7 +188,7 @@ class TracksTab:
             except Exception:
                 pass
 
-        use_session = self._to_log_file_var.get()
+        use_session = self._to_session_files_var.get()
         try:
             self._save_settings()
         except OSError:
@@ -521,8 +521,8 @@ class TracksTab:
             )
 
     def _on_session_end(self, session: Session, tracks: List[TrackInfo]):
-        if self._to_log_file_var.get():
-            save_session_to_txt(session, tracks, self._get_session_log_dir())
+        if self._to_session_files_var.get():
+            save_session_to_files(session, tracks, self._get_session_log_dir())
 
     @staticmethod
     def _env_enabled(name: str, default: bool) -> bool:
@@ -553,7 +553,7 @@ class TracksTab:
         self._settings_path.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "local_log_dir": self._get_session_log_dir(),
-            "to_log_file": self._to_log_file_var.get(),
+            "to_log_file": self._to_session_files_var.get(),
             "to_table": self._to_table_var.get(),
             "to_ssh_push": self._to_ssh_push_var.get(),
             "ssh_event_target": self._ssh_event_target,

@@ -16,7 +16,7 @@ from rich.table import Table
 
 from src import RekordboxBridge
 from src.models import Session
-from src.session_handlers import save_session_to_txt
+from src.session_handlers import save_session_to_files
 from src.models import TrackInfo
 
 _LOG_LEVEL = getattr(logging, os.environ.get("PRODJ_LOG_LEVEL", "ERROR").upper(), logging.DEBUG)
@@ -148,7 +148,7 @@ def main():
         "yes",
         "on",
     }
-    session = Session.now(on_session_end=save_session_to_txt) if use_session else None
+    session = Session.now(on_session_end=save_session_to_files) if use_session else None
     if use_session:
         console.log(f"[yellow]Session enabled[/] from {session.since_sql()}")
     else:
