@@ -40,18 +40,6 @@
       "justMyCode": false
     },
     {
-      "name": "Run DataBridge (stdout only)",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/output/to_stdout.py",
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link"
-      },
-      "justMyCode": false
-    },
-    {
       "name": "Debug DataBridge (verbose logging)",
       "type": "debugpy",
       "request": "launch",
@@ -65,7 +53,7 @@
       "justMyCode": false
     },
     {
-      "name": "Run DataBridge GUI",
+      "name": "Run DataBridge GUI (UI-defined outputs)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/gui_app.py",
@@ -75,66 +63,6 @@
         "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link"
       },
       "justMyCode": false
-    },
-    {
-      "name": "Run DataBridge (Live Dashboard, Session ON)",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/main.py",
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
-        "PRODJ_USE_SESSION": "1"
-      },
-      "justMyCode": false
-    },
-    {
-      "name": "Run DataBridge GUI (Session ON)",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/gui_app.py",
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
-        "PRODJ_USE_SESSION": "1"
-      },
-      "justMyCode": false
-    },
-    {
-      "name": "Run DataBridge GUI (SSH Event Push)",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/gui_app.py",
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
-        "PRODJ_SSH_EVENT_TARGET": "eventpipe@127.0.0.1"
-      },
-      "justMyCode": false
-    },
-    {
-      "name": "Run DataBridge GUI (SSH Event Push custom target)",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/gui_app.py",
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
-        "PRODJ_SSH_EVENT_TARGET": "${input:sshEventTarget}"
-      },
-      "justMyCode": false
-    }
-  ],
-  "inputs": [
-    {
-      "id": "sshEventTarget",
-      "type": "promptString",
-      "description": "SSH event target (example: eventpipe@192.168.1.10)",
-      "default": "eventpipe@127.0.0.1"
     }
   ]
 }
