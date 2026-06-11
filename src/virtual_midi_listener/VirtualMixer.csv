@@ -1,0 +1,12 @@
+@file,1,Virtual Mixer,,,,,,,,,,,,
+
+#name,function,type,input,deck1,deck2,deck3,deck4,output,deck1,deck2,deck3,deck4,option,comment
+,,,,,,,,,,,,,,
+
+# Starter mapping for receive-only state tracking in src/test.py
+# OUTPUT columns (9-12) are what Rekordbox SENDS on the MIDI output port.
+# output format: B0xx = Control Change xx (hex). Deck channels follow Rekordbox mapping.
+# Adjust output cc/note numbers if needed by running with --show-unmapped.
+
+ChannelFader,,KnobSlider,,,,,,B000,1,2,11,12,,
+CrossFader,,KnobSlider,,,,,,B008,1,1,1,1,,global crossfader (same channel for all decks)
