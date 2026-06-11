@@ -1,5 +1,4 @@
-from config import CHANNEL_NAMES
-
+from .config import CHANNEL_NAMES
 
 class MixerStateMirror:
     _instance = None

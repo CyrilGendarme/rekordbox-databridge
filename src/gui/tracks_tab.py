@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 
 from .widgets import InfoLabel, ScrollableFrame
-from ..bridge import RekordboxBridge
-from ..models import Session, TrackInfo
+from ..rekordbox_data_pooling.bridge import RekordboxBridge
+from ..rekordbox_data_pooling.models import Session, TrackInfo
 from ..session_handlers import save_session_to_files
 
 class TracksTab:

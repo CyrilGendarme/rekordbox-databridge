@@ -63,6 +63,21 @@
         "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link"
       },
       "justMyCode": false
+    },
+    {
+      "name": "Forward Recent Tracks -> ssh-event-push-target (headless)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/output/to_ssh_event_push.py",
+      "console": "internalConsole",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "PRODJ_LOG_LEVEL": "ERROR",
+        "PRODJ_SSH_EVENT_TARGET": "ssh-event-push-target"
+      },
+      "redirectOutput": false,
+      "justMyCode": false
     }
   ]
 }

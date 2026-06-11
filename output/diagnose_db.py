@@ -9,7 +9,7 @@ import sqlite3
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from src.db_reader import _default_db_path
+from src.rekordbox_data_pooling.db_reader import _default_db_path
 
 db_path = _default_db_path()
 print(f"DB path : {db_path}")

@@ -9,8 +9,7 @@ import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
-from .models import Session, TrackInfo
-
+from .rekordbox_data_pooling.models import Session, TrackInfo
 
 def _track_to_dict(track: TrackInfo) -> dict:
     return {

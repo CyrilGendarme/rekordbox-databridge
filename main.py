@@ -7,6 +7,7 @@ import logging
 import os
 import signal
 import sys
+import threading
 import time
 from datetime import datetime
 
@@ -15,9 +16,10 @@ from rich.live import Live
 from rich.table import Table
 
 from src import RekordboxBridge
-from src.models import Session
+from src.rekordbox_data_pooling.models import Session
 from src.session_handlers import save_session_to_files
-from src.models import TrackInfo
+from src.rekordbox_data_pooling.models import TrackInfo
+from src.virtual_midi_listener.listener import listen_channel_faders
 
 _LOG_LEVEL = getattr(logging, os.environ.get("PRODJ_LOG_LEVEL", "ERROR").upper(), logging.DEBUG)
 logging.basicConfig(
@@ -138,6 +140,36 @@ def _on_loaded(t: TrackInfo):
     console.log("[green]▶ NEW TRACK[/]  " + "  |  ".join(parts))
 
 
+def _start_midi_listener_thread() -> threading.Thread:
+    def _runner() -> None:
+        # Best-effort background scheduling for this non-latency-sensitive worker.
+        try:
+            if os.name == "nt":
+                import ctypes
+
+                kernel32 = ctypes.windll.kernel32
+                current_thread = kernel32.GetCurrentThread()
+                # THREAD_MODE_BACKGROUND_BEGIN
+                kernel32.SetThreadPriority(current_thread, 0x00010000)
+            elif hasattr(os, "nice"):
+                os.nice(10)
+        except Exception:
+            pass
+
+        try:
+            listen_channel_faders()
+        except Exception as exc:
+            console.log(f"[yellow]MIDI listener stopped:[/] {exc}")
+
+    thread = threading.Thread(
+        target=_runner,
+        name="virtual-midi-listener",
+        daemon=True,
+    )
+    thread.start()
+    return thread
+
+
 def main():
     global _last_updated, _last_watermark
     console.print("[bold magenta]Rekordbox DataBridge[/] starting…\n")
@@ -153,6 +185,8 @@ def main():
         console.log(f"[yellow]Session enabled[/] from {session.since_sql()}")
     else:
         console.log("[dim]Session disabled[/] (showing recent history without cutoff)")
+
+    _start_midi_listener_thread()
 
     bridge = RekordboxBridge(session=session)
     bridge.on_track_loaded  = _on_loaded

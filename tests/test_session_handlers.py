@@ -9,7 +9,7 @@ import xml.etree.ElementTree as ET
 from datetime import datetime
 from pathlib import Path
 
-from src.models import Session, TrackInfo, TrackState
+from src.rekordbox_data_pooling.models import Session, TrackInfo, TrackState
 from src.session_handlers import save_session_to_files
 
 

@@ -4,8 +4,7 @@ Simple example: print every track change to stdout.
 
 import time
 from src import RekordboxBridge
-from src.models import TrackInfo
-
+from src.rekordbox_data_pooling.models import TrackInfo
 
 def handle_change(track: TrackInfo):
     print(

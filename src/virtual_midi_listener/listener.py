@@ -2,13 +2,8 @@ import re
 
 import mido
 
-try:
-    from .config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEX
-    from .state import MixerStateMirror
-except ImportError:
-    from config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEX
-    from state import MixerStateMirror
-
+from .config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEX
+from .state import MixerStateMirror
 
 def get_input_name(regex: str = INPUT_REGEX) -> str:
     names = mido.get_input_names()
