@@ -15,6 +15,12 @@ class MixerStateMirror:
         self.values[name] = value
         self.normalized[name] = value / 127.0
 
+    def get_computed_level(self, channel_name: str) -> float:
+        channel_level = float(self.normalized.get(channel_name, 0.0))
+        crossfader_01 = float(self.normalized.get("crossfader", 0.0))
+        crossfader_signed = (crossfader_01 * 2.0) - 1.0
+        return channel_level * crossfader_signed
+
     def snapshot(self) -> dict[str, dict[str, float | int]]:
         return {
             "values": dict(self.values),
