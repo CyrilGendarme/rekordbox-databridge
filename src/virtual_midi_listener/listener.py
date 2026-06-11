@@ -2,8 +2,12 @@ import re
 
 import mido
 
-from config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEX
-from state import MixerStateMirror
+try:
+    from .config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEX
+    from .state import MixerStateMirror
+except ImportError:
+    from config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEX
+    from state import MixerStateMirror
 
 
 def get_input_name(regex: str = INPUT_REGEX) -> str:
@@ -26,16 +30,16 @@ def listen_channel_faders() -> None:
     print("Mirroring ChannelFader values only. Ctrl+C to stop.\n")
 
     with mido.open_input(input_name) as inport:
-        while True:
-            for msg in inport.iter_pending():
-                if msg.type != "control_change" or msg.control != CHANNEL_FADER_CC:
-                    continue
+        # Blocking iteration keeps CPU usage very low when no MIDI messages arrive.
+        for msg in inport:
+            if msg.type != "control_change" or msg.control != CHANNEL_FADER_CC:
+                continue
 
-                channel_name = CHANNEL_NAMES.get(msg.channel)
-                if channel_name is None:
-                    continue
-                if last_values.get(msg.channel) == msg.value:
-                    continue
+            channel_name = CHANNEL_NAMES.get(msg.channel)
+            if channel_name is None:
+                continue
+            if last_values.get(msg.channel) == msg.value:
+                continue
 
-                last_values[msg.channel] = msg.value
-                mirror.update(channel_name, msg.value)
+            last_values[msg.channel] = msg.value
+            mirror.update(channel_name, msg.value)
