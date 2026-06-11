@@ -4,9 +4,8 @@ Tests for src/bridge.py — RekordboxBridge orchestration and callbacks.
 import unittest
 from unittest.mock import MagicMock, patch, call
 
-from src.bridge import RekordboxBridge
-from src.models import TrackInfo, TrackState
-
+from src.rekordbox_data_pooling.bridge import RekordboxBridge
+from src.rekordbox_data_pooling.models import TrackInfo, TrackState
 
 # ── Helpers ────────────────────────────────────────────────────────────────────
 
@@ -34,9 +33,9 @@ def _track(
 
 
 def _make_bridge():
-    """Return a RekordboxBridge with both dependencies fully mocked."""
-    with patch("src.bridge.ProDJLinkListener"), \
-         patch("src.bridge.RekordboxDBReader"):
+    """Return a RekordboxBridge with DB dependency mocked."""
+
+    with patch("src.rekordbox_data_pooling.bridge.RekordboxDBReader"):
         bridge = RekordboxBridge()
     # Expose the _db mock's get_track_by_id; default: return None (no DB)
     bridge._db.get_track_by_id.return_value = None
@@ -269,26 +268,28 @@ class TestActivePlayers(unittest.TestCase):
 
 class TestLifecycle(unittest.TestCase):
 
-    def test_start_calls_db_connect_and_pdj_start(self):
+    def test_start_calls_db_connect_and_starts_polling(self):
         bridge = _make_bridge()
         bridge._db.connect.return_value = True
         bridge.start()
-        bridge._db.connect.assert_called_once()
-        bridge._pdj.start.assert_called_once()
-
-    def test_stop_calls_pdj_stop_and_db_disconnect(self):
-        bridge = _make_bridge()
+        self.assertGreaterEqual(bridge._db.connect.call_count, 1)
+        self.assertIsNotNone(bridge._thread)
+        self.assertTrue(bridge._thread.daemon)
         bridge.stop()
-        bridge._pdj.stop.assert_called_once()
-        bridge._db.disconnect.assert_called_once()
+
+    def test_stop_sets_stop_event_and_disconnects_db(self):
+        bridge = _make_bridge()
+        bridge.start()
+        bridge.stop()
+        self.assertTrue(bridge._stop_event.is_set())
+        self.assertGreaterEqual(bridge._db.disconnect.call_count, 1)
 
     def test_context_manager_calls_start_and_stop(self):
         bridge = _make_bridge()
         bridge._db.connect.return_value = True
         with bridge:
-            bridge._pdj.start.assert_called_once()
-        bridge._pdj.stop.assert_called_once()
-        bridge._db.disconnect.assert_called_once()
+            self.assertIsNotNone(bridge._thread)
+        self.assertGreaterEqual(bridge._db.disconnect.call_count, 1)
 
     def test_start_without_db_does_not_raise(self):
         bridge = _make_bridge()

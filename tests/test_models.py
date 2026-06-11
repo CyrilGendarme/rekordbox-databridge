@@ -3,7 +3,7 @@ Tests for src/models.py — TrackState enum and TrackInfo dataclass.
 """
 from datetime import datetime
 import unittest
-from src.models import Session, TrackInfo, TrackState
+from src.rekordbox_data_pooling.models import Session, TrackInfo, TrackState
 
 class TestTrackState(unittest.TestCase):
 

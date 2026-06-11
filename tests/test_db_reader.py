@@ -12,9 +12,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-from src.db_reader import RekordboxDBReader, _default_db_path
-from src.models import TrackInfo, TrackState
-
+from src.rekordbox_data_pooling.db_reader import RekordboxDBReader, _default_db_path
+from src.rekordbox_data_pooling.models import TrackInfo, TrackState
 
 # ── Schema helpers ─────────────────────────────────────────────────────────────
 # Mirror the actual Rekordbox 6 master.db column names.
