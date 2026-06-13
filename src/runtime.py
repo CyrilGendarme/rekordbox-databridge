@@ -119,8 +119,29 @@ def bridge_db_read_thread(
 
     return start_periodic_worker_thread(
         name="rekordbox-db-reader",
-        every_seconds=1.0,
+        every_seconds=2.0,
         fn=bridge_track_state_machine_lifecycle,
+        report_error=report_error,
+    )
+
+
+def orchestrator_thread(
+    *,
+    report_error: ErrorReporter | None = None,
+) -> threading.Thread:
+
+    try:
+        from src.orchestrator import Orchestrator
+    except Exception as exc:
+        _emit_error(f"Orchestrator disabled: {exc}", report_error)
+        return []
+
+    orchestrator = Orchestrator()
+
+    return start_periodic_worker_thread(
+        name="rekordbox-db-reader",
+        every_seconds=2.0,
+        fn=orchestrator.update,
         report_error=report_error,
     )
 
@@ -140,6 +161,10 @@ def rekordbox_startup_seq_and_launch_threads(
             report_error=report_error,
         )
     ]
+    time.sleep(0.1)
     threads.extend(start_rekordbox_ocr_threads(report_error=report_error))
+    time.sleep(0.1)
     threads.extend(bridge_db_read_thread(report_error=report_error))
+    time.sleep(0.1)
+    threads.extend(orchestrator_thread(report_error=report_error))
     return threads

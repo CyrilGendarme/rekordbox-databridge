@@ -54,7 +54,7 @@ class Orchestrator:
     # main pipeline
     # -------------------------
 
-    def do_stuff(self) -> list[dict[str, Any]]:
+    def update(self) -> list[dict[str, Any]]:
         result = []
 
         mixer_values = self.mixer_state_mirror.normalized
