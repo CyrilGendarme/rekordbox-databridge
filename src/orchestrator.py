@@ -1,11 +1,12 @@
 from collections import deque
-from typing import Any
+from typing import Callable, Any
 from rapidfuzz import fuzz
 
 from src.rekordbox_data_pooling.state import TrackStateMachine
 from src.rekordbox_capture_ocr.state import RerkordboxAppState
 from src.virtual_midi_listener.state import MixerStateMirror
 
+EventSubscriber = Callable[[dict[str, Any]], None]
 
 class Orchestrator:
     def __init__(self, dedup_size: int = 4):
@@ -15,6 +16,8 @@ class Orchestrator:
 
         # keeps last emitted (channel:track) keys
         self._last_emitted = deque(maxlen=dedup_size)
+
+        self._subscribers: list[EventSubscriber] = []
 
     def _best_track_match(self, ocr_title: str, tracks):
         """
@@ -50,6 +53,20 @@ class Orchestrator:
     def _mark_seen(self, key: str) -> None:
         self._last_emitted.append(key)
 
+    def subscribe(self, fn: EventSubscriber) -> None:
+        self._subscribers.append(fn)
+
+    def unsubscribe(self, fn: EventSubscriber) -> None:
+        self._subscribers.remove(fn)
+
+    def _emit(self, event: dict[str, Any]) -> None:
+        for fn in list(self._subscribers):  # copy = safe during iteration
+            try:
+                fn(event)
+            except Exception:
+                # avoid breaking pipeline due to subscriber crash
+                pass
+
     # -------------------------
     # main pipeline
     # -------------------------
@@ -81,16 +98,16 @@ class Orchestrator:
             if self._is_seen(key):
                 continue
 
-            result.append(
-                {
-                    "channel": channel_id,
-                    "ocr_title": ocr_title,
-                    "mixer_level": value,
-                    "track": matched_track,
-                    "match_score": None,  # optional extension if you want debugging
-                }
-            )
+            event = {
+                "channel": channel_id,
+                "ocr_title": ocr_title,
+                "mixer_level": value,
+                "track": matched_track,
+                "match_score": None,  # optional extension if you want debugging
+            }
 
+            result.append(event)
             self._mark_seen(key)
+            self._emit(event)
 
         return result
