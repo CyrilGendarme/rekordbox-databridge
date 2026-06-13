@@ -83,7 +83,8 @@ def build_console_table(event) -> Table:
         table.add_row(*["—"] * 12)
         return table
 
-    for rank, t in enumerate(players, start=1):
+    for rank, p in enumerate(players, start=1):
+        t: TrackInfo = p["track"]
         table.add_row(
             str(rank),
             t.title or "—",

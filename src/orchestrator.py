@@ -1,4 +1,5 @@
 from collections import deque
+from datetime import datetime
 from typing import Callable, Any, Optional
 from rapidfuzz import fuzz
 import re
@@ -140,8 +141,9 @@ class Orchestrator:
                 "ocr_title": captures["text"],
                 "mixer_level": value,
                 "track": matched_track,
+                "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             }
 
-            self._last_20_tracks.append(matched_track)
+            self._last_20_tracks.append(event)
             self._mark_seen(key)
             self._emit(event)

@@ -62,7 +62,8 @@ def main():
         from output.to_ssh_event_push import Forwarder
 
         forwarder = Forwarder(target="ssh-event-push-target")
-        forwarder.run()
+
+        orchestrator.subscribe(lambda event: forwarder.ssh_event_push(event))
 
     while not stop_event.is_set():
         time.sleep(0.5)

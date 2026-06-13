@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import platform
 import signal
 import subprocess
@@ -12,9 +11,7 @@ import sys
 import time
 from pathlib import Path
 
-from src import RekordboxBridge
 from src.rekordbox_data_pooling.models import TrackInfo
-from main import rekordbox_startup_seq_and_launch_threads
 
 logger = logging.getLogger(__name__)
 
@@ -23,8 +20,7 @@ class Forwarder:
     def __init__(self, target: str):
         self.target = target.strip()
         self.root_dir = Path(__file__).resolve().parents[1]
-        self.bridge = RekordboxBridge()
-        self.bridge.on_track_loaded = self._on_track_loaded
+        self._validate()
 
     def _client_send_script(self) -> Path:
         system = platform.system()
@@ -71,8 +67,9 @@ class Forwarder:
         if not script.exists():
             raise RuntimeError(f"client-send script not found: {script}")
 
-    def _on_track_loaded(self, track: TrackInfo) -> None:
-        event = json.dumps(
+    def ssh_event_push(self, event) -> None:
+        track: TrackInfo = event["track"]
+        ssh_event = json.dumps(
             {
                 "type": "track_update",
                 "rank": track.history_rank or 1,
@@ -80,14 +77,14 @@ class Forwarder:
                 "title": track.title,
                 "artist": track.artist,
                 "state": track.state.value,
-                "played_at": track.last_played_at,
+                "played_at": event["timestamp"],
             },
             ensure_ascii=True,
         )
 
         try:
             result = subprocess.run(
-                self._build_command(event),
+                self._build_command(ssh_event),
                 cwd=str(self.root_dir),
                 text=True,
                 capture_output=True,
@@ -100,38 +97,3 @@ class Forwarder:
         if result.returncode != 0:
             detail = (result.stderr or result.stdout or "").strip()
             logger.error("ssh-event-push failed: %s", detail or result.returncode)
-
-    def run(self) -> None:
-        self._validate()
-
-        def _shutdown(_sig, _frame):
-            self.bridge.stop()
-            sys.exit(0)
-
-        signal.signal(signal.SIGINT, _shutdown)
-        signal.signal(signal.SIGTERM, _shutdown)
-
-        self.bridge.start()
-        try:
-            while True:
-                time.sleep(1.0)
-        finally:
-            self.bridge.stop()
-
-
-def main() -> None:
-    level_name = os.environ.get("PRODJ_LOG_LEVEL", "ERROR").upper()
-    level = getattr(logging, level_name, logging.ERROR)
-    logging.basicConfig(
-        level=level,
-        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    )
-
-    rekordbox_startup_seq_and_launch_threads()
-
-    forwarder = Forwarder(target="ssh-event-push-target")
-    forwarder.run()
-
-
-if __name__ == "__main__":
-    main()
