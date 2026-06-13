@@ -19,8 +19,7 @@ from src import RekordboxBridge
 from src.rekordbox_data_pooling.models import Session
 from src.session_handlers import save_session_to_files
 from src.rekordbox_data_pooling.models import TrackInfo
-from src.virtual_midi_listener.listener import listen_channel_faders
-from src.rekordbox_capture_ocr.rekordbox_process import rekordbox_startup_sequence
+from src.runtime import rekordbox_startup_seq_and_launch_threads
 
 _LOG_LEVEL = getattr(
     logging, os.environ.get("PRODJ_LOG_LEVEL", "ERROR").upper(), logging.DEBUG
@@ -32,13 +31,8 @@ logging.basicConfig(
 
 console = Console()
 
-from src.virtual_midi_listener.state import MixerStateMirror
 
-mirror = MixerStateMirror()
-
-
-# ── Helpers ───────────────────────────────────────────────────────────────────
-
+# region -- Console Table --
 
 _last_updated: str = "—"
 _last_watermark: int = -1
@@ -127,7 +121,7 @@ def build_table(bridge: RekordboxBridge) -> Table:
     return table
 
 
-# ── Main ──────────────────────────────────────────────────────────────────────
+# endregion
 
 
 def _on_loaded(t: TrackInfo):
@@ -157,92 +151,6 @@ def _on_loaded(t: TrackInfo):
     if t.comment:
         parts.append(f"[dim]{t.comment}[/]")
     console.log("[green]▶ NEW TRACK[/]  " + "  |  ".join(parts))
-
-
-def _set_background_thread_priority() -> None:
-    """Best-effort background scheduling for non-latency-sensitive workers."""
-    try:
-        if os.name == "nt":
-            import ctypes
-
-            kernel32 = ctypes.windll.kernel32
-            current_thread = kernel32.GetCurrentThread()
-            # THREAD_MODE_BACKGROUND_BEGIN
-            kernel32.SetThreadPriority(current_thread, 0x00010000)
-        elif hasattr(os, "nice"):
-            os.nice(10)
-    except Exception:
-        pass
-
-
-def _start_periodic_worker_thread(
-    *,
-    name: str,
-    every_seconds: float,
-    fn,
-) -> threading.Thread:
-    def _runner() -> None:
-        _set_background_thread_priority()
-        while True:
-            started = time.monotonic()
-            try:
-                fn()
-            except Exception as exc:
-                console.log(f"[yellow]{name} worker error:[/] {exc}")
-
-            elapsed = time.monotonic() - started
-            time.sleep(max(0.0, every_seconds - elapsed))
-
-    thread = threading.Thread(
-        target=_runner,
-        name=name,
-        daemon=True,
-    )
-    thread.start()
-    return thread
-
-
-def _start_rekordbox_ocr_threads() -> list[threading.Thread]:
-    try:
-        from src.rekordbox_capture_ocr.state import RerkordboxAppState
-    except Exception as exc:
-        console.log(f"[yellow]OCR workers disabled:[/] {exc}")
-        return []
-
-    app_state = RerkordboxAppState()
-    return [
-        _start_periodic_worker_thread(
-            name="rekordbox-panels-state",
-            every_seconds=5.0,
-            fn=app_state.update_rekordbox_panels_state,
-        ),
-        _start_periodic_worker_thread(
-            name="rekordbox-track-names",
-            every_seconds=2.0,
-            fn=app_state.detect_all_loaded_track_names,
-        ),
-    ]
-
-
-def rekordbox_startup_seq_and_launch_threads() -> list[threading.Thread]:
-    """
-    Run the Rekordbox startup sequence and launch background threads for
-    OCR detection of track names and panel states.
-    """
-    from src.rekordbox_capture_ocr.state import RerkordboxAppState
-
-    rerkordbox_app_state = RerkordboxAppState()
-
-    # Run the Rekordbox startup sequence
-    rekordbox_startup_sequence()
-
-    # Launch background threads for OCR detection and panel state updates
-    _start_periodic_worker_thread(
-        name="virtual-midi-listener",
-        every_seconds=1.0,
-        fn=listen_channel_faders,
-    )
-    _start_rekordbox_ocr_threads()
 
 
 def main():
