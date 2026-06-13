@@ -28,19 +28,7 @@
       "justMyCode": false
     },
     {
-      "name": "Run DataBridge (Live Dashboard)",
-      "type": "debugpy",
-      "request": "launch",
-      "program": "${workspaceFolder}/main.py",
-      "console": "integratedTerminal",
-      "cwd": "${workspaceFolder}",
-      "env": {
-        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link"
-      },
-      "justMyCode": false
-    },
-    {
-      "name": "Debug DataBridge (verbose logging)",
+      "name": "Live Console Dashboard",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/main.py",
@@ -48,24 +36,39 @@
       "cwd": "${workspaceFolder}",
       "env": {
         "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "LAUNCH_SCENARIO": "LIVE_CONSOLE_DASHBOARD"
+      },
+      "justMyCode": false
+    },
+    {
+      "name": "Live Console Dashboard (verbose logging)",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "LAUNCH_SCENARIO": "LIVE_CONSOLE_DASHBOARD",
         "PRODJ_LOG_LEVEL": "DEBUG"
       },
       "justMyCode": false
     },
     {
-      "name": "Run DataBridge GUI (UI-defined outputs)",
+      "name": "GUI (UI-defined outputs)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/gui_app.py",
       "console": "integratedTerminal",
       "cwd": "${workspaceFolder}",
       "env": {
-        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link"
+        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "LAUNCH_SCENARIO": "GUI"
       },
       "justMyCode": false
     },
     {
-      "name": "Forward Recent Tracks -> ssh-event-push-target (headless)",
+      "name": "ssh-event-push (headless)",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/output/to_ssh_event_push.py",
@@ -73,8 +76,8 @@
       "cwd": "${workspaceFolder}",
       "env": {
         "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "LAUNCH_SCENARIO": "SSH_EVENT_PUSH",
         "PRODJ_LOG_LEVEL": "ERROR",
-        "PRODJ_SSH_EVENT_TARGET": "ssh-event-push-target"
       },
       "redirectOutput": false,
       "justMyCode": false
