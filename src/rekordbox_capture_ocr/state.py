@@ -44,14 +44,14 @@ class RerkordboxAppState:
         if self.stored_captures["menu"][0] is not None:
             if np.array_equal(menu_region_capture, self.stored_captures["menu"][0]):
                 return
-        
+
         self.stored_captures["menu"][0] = menu_region_capture
 
         mixer_state = is_mixer_active()
         self.mixer_active = mixer_state
         fx_state = is_fx_active()
         self.fx_active = fx_state
-        
+
         self.detect_channel_count()
 
     def detect_channel_count(self) -> int:
@@ -173,6 +173,7 @@ class RerkordboxAppState:
             region = self.get_channel_region(channel_number)
             track_name = self.detect_track_name(f"channel_{channel_number}", region)
             track_names[f"channel_{channel_number}"] = track_name
+        return track_names
 
     def get_all_stored_track_names(self) -> dict[str, str]:
         """
@@ -184,4 +185,3 @@ class RerkordboxAppState:
             capture_name = f"channel_{channel_number}"
             track_names[capture_name] = self.stored_captures[capture_name][1]
         return track_names
-    

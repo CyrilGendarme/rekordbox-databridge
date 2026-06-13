@@ -14,6 +14,7 @@ from pathlib import Path
 
 from src import RekordboxBridge
 from src.rekordbox_data_pooling.models import TrackInfo
+from main import rekordbox_startup_seq_and_launch_threads
 
 logger = logging.getLogger(__name__)
 
@@ -125,6 +126,8 @@ def main() -> None:
         level=level,
         format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
     )
+
+    rekordbox_startup_seq_and_launch_threads()
 
     target = os.environ.get("PRODJ_SSH_EVENT_TARGET", "ssh-event-push-target")
     forwarder = Forwarder(target=target)

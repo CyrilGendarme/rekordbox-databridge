@@ -224,11 +224,30 @@ def _start_rekordbox_ocr_threads() -> list[threading.Thread]:
     ]
 
 
+def rekordbox_startup_seq_and_launch_threads() -> list[threading.Thread]:
+    """
+    Run the Rekordbox startup sequence and launch background threads for
+    OCR detection of track names and panel states.
+    """
+    from src.rekordbox_capture_ocr.state import RerkordboxAppState
+
+    rerkordbox_app_state = RerkordboxAppState()
+
+    # Run the Rekordbox startup sequence
+    rekordbox_startup_sequence()
+
+    # Launch background threads for OCR detection and panel state updates
+    _start_periodic_worker_thread(
+        name="virtual-midi-listener",
+        every_seconds=1.0,
+        fn=listen_channel_faders,
+    )
+    _start_rekordbox_ocr_threads()
+
+
 def main():
     global _last_updated, _last_watermark
     console.print("[bold magenta]Rekordbox DataBridge[/] starting…\n")
-
-    rekordbox_startup_sequence()
 
     use_session = os.environ.get("PRODJ_USE_SESSION", "0").lower() in {
         "1",
@@ -242,12 +261,7 @@ def main():
     else:
         console.log("[dim]Session disabled[/] (showing recent history without cutoff)")
 
-    _start_periodic_worker_thread(
-        name="virtual-midi-listener",
-        every_seconds=1.0,
-        fn=listen_channel_faders,
-    )
-    _start_rekordbox_ocr_threads()
+    rekordbox_startup_seq_and_launch_threads()
 
     bridge = RekordboxBridge(session=session)
     bridge.on_track_loaded = _on_loaded

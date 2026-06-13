@@ -4,7 +4,7 @@ import logging
 import os
 
 from src.gui.main_window import MainWindow
-
+from main import rekordbox_startup_seq_and_launch_threads
 
 def _configure_logging() -> None:
     level_name = os.environ.get("PRODJ_LOG_LEVEL", "INFO").upper()
@@ -17,6 +17,7 @@ def _configure_logging() -> None:
 
 def main() -> None:
     _configure_logging()
+    rekordbox_startup_seq_and_launch_threads()
     app = MainWindow()
     app.run()
 
