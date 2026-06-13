@@ -1,5 +1,6 @@
 from .config import CHANNEL_NAMES
 
+
 class MixerStateMirror:
     _instance = None
 
@@ -11,14 +12,32 @@ class MixerStateMirror:
         return cls._instance
 
     def update(self, name: str, value: int) -> None:
-        self.values[name] = value
-        self.normalized[name] = value / 127.0
 
-    def get_computed_level(self, channel_name: str) -> float:
-        channel_level = float(self.normalized.get(channel_name, 0.0))
-        crossfader_01 = float(self.normalized.get("crossfader", 0.0))
-        crossfader_signed = (crossfader_01 * 2.0) - 1.0
-        return channel_level * crossfader_signed
+        if name not in self.values:
+            print(f"Warning: Unknown channel name '{name}'")
+            return
+
+        if name == "crossfader":
+            self.normalized[name] = value / 127
+            return
+
+        self.values[name] = value
+
+        crossfader_normmalized_value = float(self.normalized.get("crossfader", 0.0))
+        crossfader_signed = 0.0
+
+        if name in ["channel_1", "channel_3"]:
+            if crossfader_normmalized_value <= 0.5:
+                crossfader_signed = 1
+            else:
+                crossfader_signed = 2 - 2 * crossfader_normmalized_value
+        elif name in ["channel_2", "channel_4"]:
+            if crossfader_normmalized_value >= 0.5:
+                crossfader_signed = 1
+            else:
+                crossfader_signed = 2 * crossfader_normmalized_value
+
+        self.normalized[name] = value / 127 * crossfader_signed
 
     def snapshot(self) -> dict[str, dict[str, float | int]]:
         return {

@@ -21,7 +21,6 @@ logging.basicConfig(
 )
 
 
-
 def _fmt_duration(seconds) -> str:
     """Convert seconds → m:ss string."""
     if not seconds:
@@ -76,10 +75,10 @@ def build_console_table(event) -> Table:
     table.add_column("Rating", width=7)
     table.add_column("Comment", style="dim", min_width=14)
 
-
     orchestrator = Orchestrator()
 
     players = orchestrator.get_last_20_tracks()
+
     if not players:
         table.add_row(*["—"] * 12)
         return table

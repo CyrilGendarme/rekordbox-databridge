@@ -1,6 +1,7 @@
 from collections import deque
 from typing import Callable, Any, Optional
 from rapidfuzz import fuzz
+import re
 
 from src.rekordbox_data_pooling.state import TrackStateMachine
 from src.rekordbox_capture_ocr.state import RerkordboxAppState
@@ -18,16 +19,37 @@ class Orchestrator:
         return cls._instance
 
     def __init__(self, dedup_size: int = 4):
+        if getattr(self, "_initialized", False):
+            return
+
         self.tracks_state_machine = TrackStateMachine()
         self.rekordbox_app_state = RerkordboxAppState()
         self.mixer_state_mirror = MixerStateMirror()
 
         self._last_20_tracks: deque[Any] = deque(maxlen=20)
         # keeps last emitted (channel:track) keys
-        self._last_emitted = deque(maxlen=dedup_size) 
+        self._last_emitted = deque(maxlen=dedup_size)
         self._subscribers: list[EventSubscriber] = []
-        
+
         self._initialized = True
+
+    def _normalize(self, text: str) -> str:
+        if not text:
+            return ""
+
+        text = text.lower()
+
+        # OCR often confuses these
+        text = text.replace("|", "i")
+        text = text.replace("’", "'")
+
+        # keep letters/numbers/spaces only
+        text = re.sub(r"[^a-z0-9\s]", " ", text)
+
+        # collapse spaces
+        text = re.sub(r"\s+", " ", text).strip()
+
+        return text
 
     def _best_track_match(self, ocr_title: str, tracks):
         """
@@ -53,19 +75,6 @@ class Orchestrator:
             return best_track
 
         return None
-
-    def _push_track_history(self, track):
-        if track is None:
-            return
-
-        # avoid duplicates in history
-        key = getattr(track, "track_id", None) or self._normalize(track.title or "")
-
-        # if same as last entry, ignore
-        if self._last_20_tracks and self._last_20_tracks[-1] == key:
-            return
-
-        self._last_20_tracks.append(key)
 
     def get_last_20_tracks(self):
         return list(self._last_20_tracks)
@@ -102,24 +111,25 @@ class Orchestrator:
         captures = self.rekordbox_app_state.stored_captures
         recent_tracks = self.tracks_state_machine.tracks
 
-        for channel_name, (_, ocr_title) in captures.items():
-            if not ocr_title:
+        for channel_name, captures in captures.items():
+            if not captures["text"]:
                 continue
 
             channel_id = channel_name.replace("channel_", "")
-            value = mixer_values.get(channel_id, 0.0)
+
+            value = mixer_values.get(channel_name, 0.0)
 
             # only active channels
             if value < 0.5:
                 continue
 
             # fuzzy match (better than exact compare)
-            matched_track = self._best_track_match(ocr_title, recent_tracks)
+            matched_track = self._best_track_match(captures["text"], recent_tracks)
 
             if matched_track is None:
                 continue
 
-            key = self._track_key(channel_id, ocr_title)
+            key = self._track_key(channel_id, captures["text"])
 
             # dedupe
             if self._is_seen(key):
@@ -127,12 +137,11 @@ class Orchestrator:
 
             event = {
                 "channel": channel_id,
-                "ocr_title": ocr_title,
+                "ocr_title": captures["text"],
                 "mixer_level": value,
                 "track": matched_track,
-                "match_score": None,  # optional extension if you want debugging
             }
 
-            self._push_track_history(matched_track)
+            self._last_20_tracks.append(matched_track)
             self._mark_seen(key)
             self._emit(event)
