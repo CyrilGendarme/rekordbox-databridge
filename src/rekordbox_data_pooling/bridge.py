@@ -46,6 +46,8 @@ class RekordboxBridge:
         self.session = session
         self.state = TrackStateMachine()
 
+        self._connected = False
+
         atexit.register(self.disconnect)
 
         self._initialized = True

@@ -129,8 +129,7 @@ def main() -> None:
 
     rekordbox_startup_seq_and_launch_threads()
 
-    target = os.environ.get("PRODJ_SSH_EVENT_TARGET", "ssh-event-push-target")
-    forwarder = Forwarder(target=target)
+    forwarder = Forwarder(target="ssh-event-push-target")
     forwarder.run()
 
 

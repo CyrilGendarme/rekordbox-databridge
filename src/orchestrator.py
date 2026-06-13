@@ -1,5 +1,5 @@
 from collections import deque
-from typing import Callable, Any
+from typing import Callable, Any, Optional
 from rapidfuzz import fuzz
 
 from src.rekordbox_data_pooling.state import TrackStateMachine
@@ -8,18 +8,26 @@ from src.virtual_midi_listener.state import MixerStateMirror
 
 EventSubscriber = Callable[[dict[str, Any]], None]
 
+
 class Orchestrator:
+    _instance: Optional["Orchestrator"] = None
+
+    def __new__(cls, *args, **kwargs):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+        return cls._instance
+
     def __init__(self, dedup_size: int = 4):
         self.tracks_state_machine = TrackStateMachine()
         self.rekordbox_app_state = RerkordboxAppState()
         self.mixer_state_mirror = MixerStateMirror()
 
         self._last_20_tracks: deque[Any] = deque(maxlen=20)
-
         # keeps last emitted (channel:track) keys
-        self._last_emitted = deque(maxlen=dedup_size)
-
+        self._last_emitted = deque(maxlen=dedup_size) 
         self._subscribers: list[EventSubscriber] = []
+        
+        self._initialized = True
 
     def _best_track_match(self, ocr_title: str, tracks):
         """
@@ -90,8 +98,6 @@ class Orchestrator:
     # -------------------------
 
     def update(self) -> list[dict[str, Any]]:
-        result = []
-
         mixer_values = self.mixer_state_mirror.normalized
         captures = self.rekordbox_app_state.stored_captures
         recent_tracks = self.tracks_state_machine.tracks
@@ -119,8 +125,6 @@ class Orchestrator:
             if self._is_seen(key):
                 continue
 
-            self._push_track_history(matched_track)
-
             event = {
                 "channel": channel_id,
                 "ocr_title": ocr_title,
@@ -129,8 +133,6 @@ class Orchestrator:
                 "match_score": None,  # optional extension if you want debugging
             }
 
-            result.append(event)
+            self._push_track_history(matched_track)
             self._mark_seen(key)
             self._emit(event)
-
-        return result

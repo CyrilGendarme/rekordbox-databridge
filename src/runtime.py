@@ -107,7 +107,7 @@ def bridge_db_read_thread(
     state_machine = TrackStateMachine()
 
     def bridge_track_state_machine_lifecycle():
-        db_events = bridge.read_db_event()
+        db_events = bridge.read_db_events()
         state_machine.update(
             players={
                 e[1].history_rank: e[1]
@@ -164,7 +164,7 @@ def rekordbox_startup_seq_and_launch_threads(
     time.sleep(0.1)
     threads.extend(start_rekordbox_ocr_threads(report_error=report_error))
     time.sleep(0.1)
-    threads.extend(bridge_db_read_thread(report_error=report_error))
+    threads.append(bridge_db_read_thread(report_error=report_error))
     time.sleep(0.1)
-    threads.extend(orchestrator_thread(report_error=report_error))
+    threads.append(orchestrator_thread(report_error=report_error))
     return threads

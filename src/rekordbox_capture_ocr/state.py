@@ -3,7 +3,6 @@ import numpy as np
 import pyautogui
 import pytesseract
 
-
 from .detection import is_mixer_active, is_fx_active, capture_whole_menu_region
 
 X_START_TRACK_NAME_CHANNEL_1_3 = 60
@@ -12,11 +11,12 @@ X_START_TRACK_NAME_CHANNEL_2_4_MIXER_SHOWED = 1080
 Y_TWO_DECKS = 226
 Y_CHANNEL_1_2_FOUR_DECKS = 276
 Y_CHANNEL_3_4_FOUR_DECKS = 510
+
 TRACK_NAME_REGION_WIDTH = 500
 TRACK_NAME_REGION_HEIGHT = 20
 DELTA_Y_FX_ACTIVE = 77
 
-TOP_MENU_DECK_NB_ZONE = (130, 52, 30, 24)  # x, y, w, h
+TOP_MENU_DECK_NB_ZONE = (130, 52, 30, 24)
 
 
 class RerkordboxAppState:
@@ -25,163 +25,151 @@ class RerkordboxAppState:
     def __new__(cls):
         if cls._instance is None:
             cls._instance = super().__new__(cls)
+
             cls._instance.stored_captures = {
-                "menu": (None, ""),
-                "channel_1": (None, ""),
-                "channel_2": (None, ""),
-                "channel_3": (None, ""),
-                "channel_4": (None, ""),
+                "menu": {"img": None, "text": ""},
+                "channel_1": {"img": None, "text": ""},
+                "channel_2": {"img": None, "text": ""},
+                "channel_3": {"img": None, "text": ""},
+                "channel_4": {"img": None, "text": ""},
             }
+
             cls._instance.fx_active = False
             cls._instance.mixer_active = False
             cls._instance.four_decks = False
+
         return cls._instance
 
+    # -------------------------------------------------
+    # UI STATE UPDATE
+    # -------------------------------------------------
     def update_rekordbox_panels_state(self):
         menu_region_capture = capture_whole_menu_region()
 
-        # Check if the menu region has changed since the last capture
-        if self.stored_captures["menu"][0] is not None:
-            if np.array_equal(menu_region_capture, self.stored_captures["menu"][0]):
-                return
+        prev_menu = self.stored_captures["menu"]["img"]
 
-        self.stored_captures["menu"][0] = menu_region_capture
+        # skip if unchanged
+        if prev_menu is not None and np.array_equal(menu_region_capture, prev_menu):
+            return
 
-        mixer_state = is_mixer_active()
-        self.mixer_active = mixer_state
-        fx_state = is_fx_active()
-        self.fx_active = fx_state
+        self.stored_captures["menu"]["img"] = menu_region_capture
+
+        self.mixer_active = is_mixer_active()
+        self.fx_active = is_fx_active()
 
         self.detect_channel_count()
 
+    # -------------------------------------------------
+    # DECK DETECTION
+    # -------------------------------------------------
     def detect_channel_count(self) -> int:
         screenshot = pyautogui.screenshot(region=TOP_MENU_DECK_NB_ZONE)
         img = np.array(screenshot)
+
         img_gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)
         avg_gray = np.mean(img_gray)
-        if (
-            avg_gray < 50
-        ):  # Threshold to determine if it's likely 4 decks (darker) or 2 decks (lighter)
-            self.four_decks = False
-        else:
-            self.four_decks = True
 
+        self.four_decks = avg_gray >= 50
+
+    # -------------------------------------------------
+    # REGION CALCULATION
+    # -------------------------------------------------
     def get_channel_region(self, channel_number: int) -> tuple[int, int, int, int]:
 
-        x_channel_2_4 = X_START_TRACK_NAME_CHANNEL_2_4_MIXER_NOT_SHOWED
-        if self.mixer_active:
-            x_channel_2_4 = X_START_TRACK_NAME_CHANNEL_2_4_MIXER_SHOWED
+        x_channel_2_4 = (
+            X_START_TRACK_NAME_CHANNEL_2_4_MIXER_SHOWED
+            if self.mixer_active
+            else X_START_TRACK_NAME_CHANNEL_2_4_MIXER_NOT_SHOWED
+        )
 
-        region = None
         if self.four_decks:
-            if channel_number == 1:
-                region = (
-                    X_START_TRACK_NAME_CHANNEL_1_3,
-                    Y_CHANNEL_1_2_FOUR_DECKS,
-                    TRACK_NAME_REGION_WIDTH,
-                    TRACK_NAME_REGION_HEIGHT,
-                )
-            elif channel_number == 2:
-                region = (
-                    x_channel_2_4,
-                    Y_CHANNEL_1_2_FOUR_DECKS,
-                    TRACK_NAME_REGION_WIDTH,
-                    TRACK_NAME_REGION_HEIGHT,
-                )
-            elif channel_number == 3:
-                region = (
-                    X_START_TRACK_NAME_CHANNEL_1_3,
-                    Y_CHANNEL_3_4_FOUR_DECKS,
-                    TRACK_NAME_REGION_WIDTH,
-                    TRACK_NAME_REGION_HEIGHT,
-                )
-            elif channel_number == 4:
-                region = (
-                    x_channel_2_4,
-                    Y_CHANNEL_3_4_FOUR_DECKS,
-                    TRACK_NAME_REGION_WIDTH,
-                    TRACK_NAME_REGION_HEIGHT,
-                )
-            else:
-                raise ValueError("Channel number must be between 1 and 4.")
+            base_map = {
+                1: (X_START_TRACK_NAME_CHANNEL_1_3, Y_CHANNEL_1_2_FOUR_DECKS),
+                2: (x_channel_2_4, Y_CHANNEL_1_2_FOUR_DECKS),
+                3: (X_START_TRACK_NAME_CHANNEL_1_3, Y_CHANNEL_3_4_FOUR_DECKS),
+                4: (x_channel_2_4, Y_CHANNEL_3_4_FOUR_DECKS),
+            }
+
+            if channel_number not in base_map:
+                raise ValueError("Channel must be 1–4")
+
+            x, y = base_map[channel_number]
+
         else:
-            if channel_number == 1:
-                region = (
-                    X_START_TRACK_NAME_CHANNEL_1_3,
-                    Y_TWO_DECKS,
-                    TRACK_NAME_REGION_WIDTH,
-                    TRACK_NAME_REGION_HEIGHT,
-                )
-            elif channel_number == 2:
-                region = (
-                    x_channel_2_4,
-                    Y_TWO_DECKS,
-                    TRACK_NAME_REGION_WIDTH,
-                    TRACK_NAME_REGION_HEIGHT,
-                )
-            else:
-                raise ValueError("Channel number must be between 1 and 2.")
+            base_map = {
+                1: (X_START_TRACK_NAME_CHANNEL_1_3, Y_TWO_DECKS),
+                2: (x_channel_2_4, Y_TWO_DECKS),
+            }
+
+            if channel_number not in base_map:
+                raise ValueError("Channel must be 1–2")
+
+            x, y = base_map[channel_number]
+
+        region = (x, y, TRACK_NAME_REGION_WIDTH, TRACK_NAME_REGION_HEIGHT)
 
         if self.fx_active:
-            region = (
-                region[0],
-                region[1] + DELTA_Y_FX_ACTIVE,
-                region[2],
-                region[3],
-            )
+            region = (region[0], region[1] + DELTA_Y_FX_ACTIVE, region[2], region[3])
 
         return region
 
-    def detect_track_name(self, capture_name, region) -> str:
-        """
-        Detect phrase changes by OCR on Rekordbox UI.
-        Returns a list of (index, phrase_label) tuples.
-        """
-        screenshot = pyautogui.screenshot(region=region)
+    # -------------------------------------------------
+    # OCR PER CHANNEL
+    # -------------------------------------------------
+    def detect_track_name(self, capture_name: str, region) -> str:
 
+        screenshot = pyautogui.screenshot(region=region)
         img_np = np.array(screenshot)
 
-        if self.stored_captures[capture_name][0] is not None:
-            if np.array_equal(img_np, self.stored_captures[capture_name][0]):
-                return self.stored_captures[capture_name][1]
+        cache = self.stored_captures[capture_name]
 
-        # Convert to help OCR run quicker
+        # fast skip if unchanged
+        if cache["img"] is not None and np.array_equal(img_np, cache["img"]):
+            return cache["text"]
+
         img_gray = cv2.cvtColor(img_np, cv2.COLOR_BGR2GRAY)
         _, img_thresh = cv2.threshold(img_gray, 180, 255, cv2.THRESH_BINARY)
 
-        text_img_thresh = pytesseract.image_to_string(
+        text = pytesseract.image_to_string(
             img_thresh,
             lang="eng",
             config="--psm 7 --oem 1",
-            # config="--psm 7 --oem 1 -c tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789",
         ).strip()
 
-        self.stored_captures[capture_name] = (img_np, text_img_thresh)
+        self.stored_captures[capture_name] = {
+            "img": img_np,
+            "text": text,
+        }
 
-        return text_img_thresh
+        return text
 
+    # -------------------------------------------------
+    # FULL UPDATE
+    # -------------------------------------------------
     def detect_all_loaded_track_names(self) -> dict[str, str]:
-        """
-        Detect all loaded track names by OCR on Rekordbox UI.
-        Returns a dictionary with channel numbers as keys and detected track names as values.
-        """
+
         self.detect_channel_count()
-
         channel_count = 4 if self.four_decks else 2
-        track_names = {}
-        for channel_number in range(1, channel_count + 1):
-            region = self.get_channel_region(channel_number)
-            track_name = self.detect_track_name(f"channel_{channel_number}", region)
-            track_names[f"channel_{channel_number}"] = track_name
-        return track_names
 
+        results = {}
+
+        for channel in range(1, channel_count + 1):
+            region = self.get_channel_region(channel)
+
+            name = self.detect_track_name(f"channel_{channel}", region)
+
+            results[f"channel_{channel}"] = name
+
+        return results
+
+    # -------------------------------------------------
+    # CACHE READ ONLY
+    # -------------------------------------------------
     def get_all_stored_track_names(self) -> dict[str, str]:
-        """
-        Returns a dictionary with channel numbers as keys and stored track names as values.
-        """
+
         channel_count = 4 if self.four_decks else 2
-        track_names = {}
-        for channel_number in range(1, channel_count + 1):
-            capture_name = f"channel_{channel_number}"
-            track_names[capture_name] = self.stored_captures[capture_name][1]
-        return track_names
+
+        return {
+            f"channel_{i}": self.stored_captures[f"channel_{i}"]["text"]
+            for i in range(1, channel_count + 1)
+        }
