@@ -14,6 +14,8 @@ class Orchestrator:
         self.rekordbox_app_state = RerkordboxAppState()
         self.mixer_state_mirror = MixerStateMirror()
 
+        self._last_20_tracks: deque[Any] = deque(maxlen=20)
+
         # keeps last emitted (channel:track) keys
         self._last_emitted = deque(maxlen=dedup_size)
 
@@ -43,6 +45,22 @@ class Orchestrator:
             return best_track
 
         return None
+
+    def _push_track_history(self, track):
+        if track is None:
+            return
+
+        # avoid duplicates in history
+        key = getattr(track, "track_id", None) or self._normalize(track.title or "")
+
+        # if same as last entry, ignore
+        if self._last_20_tracks and self._last_20_tracks[-1] == key:
+            return
+
+        self._last_20_tracks.append(key)
+
+    def get_last_20_tracks(self):
+        return list(self._last_20_tracks)
 
     def _track_key(self, channel: str, track_title: str | None) -> str:
         return f"{channel}:{self._normalize(track_title or '')}"
@@ -92,11 +110,16 @@ class Orchestrator:
             # fuzzy match (better than exact compare)
             matched_track = self._best_track_match(ocr_title, recent_tracks)
 
+            if matched_track is None:
+                continue
+
             key = self._track_key(channel_id, ocr_title)
 
             # dedupe
             if self._is_seen(key):
                 continue
+
+            self._push_track_history(matched_track)
 
             event = {
                 "channel": channel_id,
