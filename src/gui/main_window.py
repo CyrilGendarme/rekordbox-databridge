@@ -35,12 +35,12 @@ class MainWindow:
         tk.Frame(self.root, bg=ACCENT, height=1).grid(row=0, column=0, sticky="sew")
 
         # ── Tracks content (no notebook) ────────────────────────────────
-        from .tracks_tab import TracksTab
+        from .played_tracks_forward_tab import PlayedTracksForwardTab
 
         content_frame = ttk.Frame(self.root)
         content_frame.grid(row=1, column=0, sticky="nsew")
 
-        self.tracks_tab = TracksTab(content_frame)
+        self.played_tracks_forward_tab = PlayedTracksForwardTab(content_frame)
 
         # ── Status bar ───────────────────────────────────────────────────
         tk.Frame(self.root, bg=BORDER, height=1).grid(row=2, column=0, sticky="ew")

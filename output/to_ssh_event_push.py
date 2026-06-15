@@ -5,22 +5,34 @@ from __future__ import annotations
 import json
 import logging
 import platform
-import signal
 import subprocess
-import sys
-import time
 from pathlib import Path
 
 from src.rekordbox_data_pooling.models import TrackInfo
 
 logger = logging.getLogger(__name__)
 
+SSH_EVENT_PUSH_TARGET = "sh-event-push-target"
+
 
 class Forwarder:
-    def __init__(self, target: str):
-        self.target = target.strip()
+    _instance: Forwarder | None = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._initialized = False
+        return cls._instance
+
+    def __init__(self):
+        # Prevent re-initialization on every call
+        if getattr(self, "_initialized", False):
+            return
+
         self.root_dir = Path(__file__).resolve().parents[1]
         self._validate()
+
+        self._initialized = True
 
     def _client_send_script(self) -> Path:
         system = platform.system()
@@ -54,21 +66,20 @@ class Forwarder:
                 "-File",
                 str(script),
                 "-Server",
-                self.target,
+                SSH_EVENT_PUSH_TARGET,
                 "-Event",
                 event,
             ]
-        return ["bash", str(script), self.target, event]
+        return ["bash", str(script), SSH_EVENT_PUSH_TARGET, event]
 
     def _validate(self) -> None:
-        if not self.target:
-            raise RuntimeError("PRODJ_SSH_EVENT_TARGET is empty")
         script = self._client_send_script()
         if not script.exists():
             raise RuntimeError(f"client-send script not found: {script}")
 
     def ssh_event_push(self, event) -> None:
         track: TrackInfo = event["track"]
+
         ssh_event = json.dumps(
             {
                 "type": "track_update",

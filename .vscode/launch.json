@@ -58,7 +58,7 @@
       "name": "GUI (UI-defined outputs)",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/gui_app.py",
+      "program": "${workspaceFolder}/main.py",
       "console": "integratedTerminal",
       "cwd": "${workspaceFolder}",
       "env": {
@@ -71,7 +71,7 @@
       "name": "ssh-event-push (headless)",
       "type": "debugpy",
       "request": "launch",
-      "program": "${workspaceFolder}/output/to_ssh_event_push.py",
+      "program": "${workspaceFolder}/output/main.py",
       "console": "internalConsole",
       "cwd": "${workspaceFolder}",
       "env": {

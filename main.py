@@ -22,6 +22,7 @@ stop_event = threading.Event()
 def _shutdown(sig, frame):
     console.print("\n[red]Shutting down…[/]")
     stop_event.set()
+    sys.exit(0)
 
 
 def _configure_logging() -> None:
@@ -39,9 +40,6 @@ def main():
 
     orchestrator = Orchestrator()
 
-    def _shutdown(sig, frame):
-        sys.exit(0)
-
     signal.signal(signal.SIGINT, _shutdown)
     signal.signal(signal.SIGTERM, _shutdown)
 
@@ -54,6 +52,7 @@ def main():
 
     elif launch_scenario == "GUI":
         from src.gui.main_window import MainWindow
+        from output.to_ssh_event_push import Forwarder
 
         app = MainWindow()
         app.run()
@@ -61,7 +60,7 @@ def main():
     elif launch_scenario == "SSH_EVENT_PUSH":
         from output.to_ssh_event_push import Forwarder
 
-        forwarder = Forwarder(target="ssh-event-push-target")
+        forwarder = Forwarder()
 
         orchestrator.subscribe(lambda event: forwarder.ssh_event_push(event))
 

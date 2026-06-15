@@ -2,17 +2,21 @@ import re
 
 import mido
 
-from .config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEX
+from .config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEXES
 from .state import MixerStateMirror
 
-def get_input_name(regex: str = INPUT_REGEX) -> str:
+
+def get_input_name(regexes: list[str] = INPUT_REGEXES) -> str:
     names = mido.get_input_names()
-    pattern = re.compile(regex, re.IGNORECASE)
-    for name in names:
-        if pattern.search(name):
-            return name
+    for regex in regexes:
+        pattern = re.compile(regex, re.IGNORECASE)
+        for name in names:
+            if pattern.search(name):
+                return name
     available = "\n- ".join(["Available MIDI inputs:", *names])
-    raise RuntimeError(f"No MIDI input matches '{regex}'.\n{available}")
+    raise RuntimeError(
+        f"No MIDI input matches any of the provided regexes.\n{available}"
+    )
 
 
 def listen_channel_faders() -> None:

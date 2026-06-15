@@ -93,10 +93,16 @@ class Orchestrator:
         self._subscribers.append(fn)
 
     def unsubscribe(self, fn: EventSubscriber) -> None:
-        self._subscribers.remove(fn)
+        try:  # In case subscriber is not in the list yet
+            self._subscribers.remove(fn)
+        except ValueError:
+            pass
 
     def _emit(self, event: dict[str, Any]) -> None:
+        print(f"*****Emitting event: {event}")
+
         for fn in list(self._subscribers):  # copy = safe during iteration
+            print(f"*** Emitting to subscriber: {fn}")
             try:
                 fn(event)
             except Exception:
@@ -141,6 +147,7 @@ class Orchestrator:
                 "ocr_title": captures["text"],
                 "mixer_level": value,
                 "track": matched_track,
+                "channel": channel_name,
                 "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             }
 
