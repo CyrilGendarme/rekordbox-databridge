@@ -87,7 +87,6 @@ class Forwarder:
                 "track_id": track.track_id,
                 "title": track.title,
                 "artist": track.artist,
-                "state": track.state.value,
                 "played_at": event["timestamp"],
             },
             ensure_ascii=True,

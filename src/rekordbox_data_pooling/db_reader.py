@@ -20,7 +20,7 @@ try:
 except ImportError:  # pragma: no cover
     import sqlite3 as _sqlcipher  # type: ignore  # fallback for tests / unencrypted DBs
 
-from .models import TrackInfo, TrackState
+from .models import TrackInfo
 
 logger = logging.getLogger(__name__)
 
@@ -210,7 +210,6 @@ class RekordboxDBReader:
             bpm=row["BPM"] / 100.0 if row["BPM"] else None,  # stored as int×100
             key=row["Tonality"],
             rating=row["Rating"],
-            state=TrackState.LOADED,
             cue_points=cue_points,
         )
 
@@ -270,9 +269,6 @@ class RekordboxDBReader:
                     "content_id": r["ContentID"],
                     "start_time": r["StartTime"],
                     "play_time": r["PlayTime"],
-                    "source_deck": (
-                        int(r["SourceDeck"]) if r["SourceDeck"] is not None else None
-                    ),
                 }
                 for r in rows
             ]

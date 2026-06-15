@@ -24,15 +24,9 @@ def _track_to_dict(track: TrackInfo) -> dict:
         "duration_ms": track.duration_ms,
         "last_played_at": track.last_played_at,
         "history_rank": track.history_rank,
-        "source_deck": track.source_deck,
         "bpm": track.bpm,
         "key": track.key,
         "rating": track.rating,
-        "state": track.state.value,
-        "position_ms": track.position_ms,
-        "pitch": track.pitch,
-        "is_master": track.is_master,
-        "is_on_air": track.is_on_air,
         "cue_points": track.cue_points,
     }
 
@@ -130,7 +124,6 @@ def save_session_to_txt(
     for idx, t in enumerate(played_tracks, start=1):
         lines.append(
             f"{idx:03d}. id={t.track_id or '?'} title={t.title or '?'} artist={t.artist or '?'} "
-            f"deck={t.source_deck if t.source_deck is not None else '?'} "
             f"played_at={t.last_played_at or '?'}"
         )
 
@@ -143,5 +136,10 @@ def save_session_to_files(
     output_dir: str = "output/session_logs",
 ) -> None:
     """Primary use case: store live session tracks as both JSON and XML."""
-    save_session_to_json(session, played_tracks, output_dir)
-    save_session_to_xml(session, played_tracks, output_dir)
+
+    played_tracks_without_cues = list(
+        map(lambda d: {k: v for k, v in d.items() if k != "cue_points"}, played_tracks)
+    )
+
+    save_session_to_json(session, played_tracks_without_cues, output_dir)
+    save_session_to_xml(session, played_tracks_without_cues, output_dir)

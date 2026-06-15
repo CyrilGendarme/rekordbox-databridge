@@ -18,7 +18,6 @@ from .db_reader import RekordboxDBReader
 from .models import (
     Session,
     TrackInfo,
-    TrackState,
     history_utc_to_local_sql,
 )
 from .state import TrackStateMachine
@@ -98,8 +97,6 @@ class RekordboxBridge:
                 continue
 
             track.history_rank = rank
-            track.source_deck = entry.get("source_deck")
-            track.state = TrackState.LOADED
 
             track.last_played_at = history_utc_to_local_sql(
                 entry.get("start_time")

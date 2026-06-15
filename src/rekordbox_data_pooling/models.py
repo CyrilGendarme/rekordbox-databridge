@@ -1,16 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Callable, Optional
-from enum import Enum
-
-
-class TrackState(Enum):
-    LOADED   = "loaded"
-    PLAYING  = "playing"
-    PAUSED   = "paused"
-    CUED     = "cued"
-    EMPTY    = "empty"
-
 
 @dataclass
 class TrackInfo:
@@ -32,34 +22,23 @@ class TrackInfo:
     # --- Playback history ---
     last_played_at: Optional[str]    = None   # created_at from djmdSongHistory
     history_rank: Optional[int] = None  # 1 = most recent history entry
-    source_deck: Optional[int] = None  # physical deck number if available
 
     # --- Musical ---
     bpm:           Optional[float]  = None
     key:           Optional[str]    = None
     rating:        Optional[int]    = None
 
-    # --- Playback state ---
-    state:         TrackState       = TrackState.EMPTY
-    position_ms:   Optional[int]    = None
-    pitch:         Optional[float]  = None   # % deviation
-    is_master:     bool             = False
-    is_on_air:     bool             = False
-
     # --- Cue points ---
     cue_points:    list             = field(default_factory=list)
 
     def __str__(self) -> str:
-        if self.source_deck is not None:
-            origin = f"Deck {self.source_deck}"
-        elif self.history_rank is not None:
+        if self.history_rank is not None:
             origin = f"History #{self.history_rank}"
         else:
             origin = "Track"
         return (
             f"[{origin}] "
             f"{self.title or 'Unknown'} — {self.artist or 'Unknown'} "
-            f"| {self.state.value.upper()} "
             f"| BPM: {self.bpm or '?'}"
         )
 

@@ -198,7 +198,7 @@ class PlayedTracksForwardTab:
         if update_ui:
             self._set_status("Live view stopped", "gray")
             self.action_btn.config(text="Start")
-            
+
         if self._to_session_files_var.get():
             self._session.end(self._tracks)
             save_session_to_files(
@@ -245,14 +245,13 @@ class PlayedTracksForwardTab:
             genre = track["track"].genre or "?"
             label = track["track"].label or "?"
             bpm = f"{track['track'].bpm:.1f}" if track["track"].bpm else "?"
-            state = track["track"].state.value.upper() if track["track"].state else "?"
             deck = track["channel"].replace("channel_", "") if track["channel"] else "?"
             played = track["timestamp"]
 
             ttk.Label(
                 card,
                 text=(
-                    f"state {state}  |  BPM {bpm}  |  deck {deck}  |  "
+                    f"BPM {bpm}  |  deck {deck}  |  "
                     f"album {album}  |  genre {genre}  |  label {label}"
                 ),
                 style="Mono.TLabel",
