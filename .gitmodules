@@ -1,3 +1,0 @@
-[submodule "submodules/ssh-event-push"]
-	path = submodules/ssh-event-push
-	url = git@github.com:CyrilGendarme/ssh-event-push.git
