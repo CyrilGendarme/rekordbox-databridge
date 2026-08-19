@@ -3,6 +3,9 @@ from datetime import datetime
 from typing import Callable, Any, Optional
 from rapidfuzz import fuzz
 import re
+import logging
+
+logger = logging.getLogger(__name__)
 
 from src.rekordbox_data_pooling.state import TrackStateMachine
 from src.rekordbox_capture_ocr.state import RerkordboxAppState
@@ -99,10 +102,10 @@ class Orchestrator:
             pass
 
     def _emit(self, event: dict[str, Any]) -> None:
-        print(f"*****Emitting event: {event}")
+        logger.debug(f"Emitting event: {event}")
 
         for fn in list(self._subscribers):  # copy = safe during iteration
-            print(f"*** Emitting to subscriber: {fn}")
+            logger.debug(f"Emitting to subscriber: {fn}")
             try:
                 fn(event)
             except Exception:

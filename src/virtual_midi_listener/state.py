@@ -1,4 +1,7 @@
+import logging
 from .config import CHANNEL_NAMES
+
+logger = logging.getLogger(__name__)
 
 
 class MixerStateMirror:
@@ -14,7 +17,7 @@ class MixerStateMirror:
     def update(self, name: str, value: int) -> None:
 
         if name not in self.values:
-            print(f"Warning: Unknown channel name '{name}'")
+            logger.warning(f"Unknown channel name '{name}'")
             return
 
         if name == "crossfader":

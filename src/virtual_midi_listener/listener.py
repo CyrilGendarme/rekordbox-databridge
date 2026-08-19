@@ -1,9 +1,12 @@
 import re
+import logging
 
 import mido
 
 from .config import CHANNEL_FADER_CC, CHANNEL_NAMES, INPUT_REGEXES
 from .state import MixerStateMirror
+
+logger = logging.getLogger(__name__)
 
 
 def get_input_name(regexes: list[str] = INPUT_REGEXES) -> str:
@@ -25,8 +28,8 @@ def listen_channel_faders() -> None:
     last_values: dict[int, int] = {}
     mirror = MixerStateMirror()
 
-    print(f"Listening on: {input_name}")
-    print("Mirroring ChannelFader values only. Ctrl+C to stop.\n")
+    logger.info(f"Listening on: {input_name}")
+    logger.info("Mirroring ChannelFader values only. Ctrl+C to stop.")
 
     with mido.open_input(input_name) as inport:
         # Blocking iteration keeps CPU usage very low when no MIDI messages arrive.

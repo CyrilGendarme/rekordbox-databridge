@@ -10,11 +10,14 @@ import pyautogui
 import win32gui
 import win32con
 from screeninfo import get_monitors
+import logging
 
 pyautogui.FAILSAFE = False
 import os
 
 from .config import REKORDBOX_EXE_PATH
+
+logger = logging.getLogger(__name__)
 
 def _get_primary_monitor():
     for m in get_monitors():
@@ -82,7 +85,7 @@ def make_rekordbox_fullscreen_on_main_screen():
         win32gui.BringWindowToTop(hwnd)
         win32gui.SetForegroundWindow(hwnd)
 
-        print("Rekordbox moved and maximized on main screen.")
+        logger.info("Rekordbox moved and maximized on main screen.")
 
     except Exception as e:
         raise Exception(f"Error maximizing Rekordbox window: {e}")
@@ -123,7 +126,7 @@ def rekordbox_startup_sequence():
     Raises exceptions if any step fails.
     """
     if not is_rekordbox_running():
-        print("Rekordbox not running. Launching...")
+        logger.info("Rekordbox not running. Launching...")
         launch_rekordbox()
         if not wait_for_rekordbox(timeout=60):
             raise Exception("Rekordbox did not start within 60 seconds.")
