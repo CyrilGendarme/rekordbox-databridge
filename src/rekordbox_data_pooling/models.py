@@ -31,6 +31,9 @@ class TrackInfo:
     # --- Cue points ---
     cue_points:    list             = field(default_factory=list)
 
+    # --- Collection ---
+    play_count:    Optional[int]    = None
+
     def __str__(self) -> str:
         if self.history_rank is not None:
             origin = f"History #{self.history_rank}"

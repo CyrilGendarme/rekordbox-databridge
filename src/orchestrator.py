@@ -109,6 +109,19 @@ class Orchestrator:
                 # avoid breaking pipeline due to subscriber crash
                 pass
 
+    def push_track(self, track: Any, channel: str = "manual") -> dict[str, Any]:
+        """Manually inject a track as if it had been caught on a deck."""
+        event = {
+            "channel": channel,
+            "ocr_title": track.title or "",
+            "mixer_level": 1.0,
+            "track": track,
+            "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        self._last_20_tracks.append(event)
+        self._emit(event)
+        return event
+
     # -------------------------
     # main pipeline
     # -------------------------

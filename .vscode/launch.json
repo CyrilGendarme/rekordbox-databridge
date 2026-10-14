@@ -55,6 +55,20 @@
       "justMyCode": false
     },
     {
+      "name": "Live Console Dashboard + Collection GUI",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/main.py",
+      "args": ["--collection-gui"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "PYTHONPATH": "${workspaceFolder};${workspaceFolder}/submodules/python-prodj-link",
+        "LAUNCH_SCENARIO": "LIVE_CONSOLE_DASHBOARD"
+      },
+      "justMyCode": false
+    },
+    {
       "name": "GUI (UI-defined outputs)",
       "type": "debugpy",
       "request": "launch",

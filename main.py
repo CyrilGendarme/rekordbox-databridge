@@ -3,6 +3,7 @@ Rekordbox DataBridge — CLI entry point.
 Run with:  python main.py
 """
 
+import argparse
 import logging
 import os
 import signal
@@ -34,16 +35,29 @@ def _configure_logging() -> None:
     )
 
 
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="Rekordbox DataBridge")
+    parser.add_argument(
+        "--collection-gui",
+        action="store_true",
+        help="show a GUI listing the collection; each track can be pushed as a caught track",
+    )
+    return parser.parse_args()
+
+
 def main():
+    args = _parse_args()
     _configure_logging()
-    rekordbox_startup_seq_and_launch_threads()
+    launch_scenario = os.environ.get("LAUNCH_SCENARIO", "NONE").upper()
+    collection_only = args.collection_gui and launch_scenario == "NONE"
+    if not collection_only:
+        # The standalone collection browser only reads the DB; no need to launch Rekordbox.
+        rekordbox_startup_seq_and_launch_threads()
 
     orchestrator = Orchestrator()
 
     signal.signal(signal.SIGINT, _shutdown)
     signal.signal(signal.SIGTERM, _shutdown)
-
-    launch_scenario = os.environ.get("LAUNCH_SCENARIO", "NONE").upper()
 
     if launch_scenario == "LIVE_CONSOLE_DASHBOARD":
         from output.to_console import build_console_table
@@ -55,6 +69,10 @@ def main():
         from output.to_ssh_event_push import Forwarder
 
         app = MainWindow()
+        if args.collection_gui:
+            from src.gui.collection_window import CollectionWindow
+
+            CollectionWindow(on_push=orchestrator.push_track, master=app.root)
         app.run()
 
     elif launch_scenario == "SSH_EVENT_PUSH":
@@ -63,6 +81,12 @@ def main():
         forwarder = Forwarder()
 
         orchestrator.subscribe(lambda event: forwarder.ssh_event_push(event))
+
+    if args.collection_gui and launch_scenario != "GUI":
+        from src.gui.collection_window import CollectionWindow
+
+        CollectionWindow(on_push=orchestrator.push_track).run()
+        return
 
     while not stop_event.is_set():
         time.sleep(0.5)

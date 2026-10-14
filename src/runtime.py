@@ -45,12 +45,18 @@ def start_periodic_worker_thread(
 ) -> threading.Thread:
     def _runner() -> None:
         set_background_thread_priority()
+        last_error: str | None = None
         while True:
             started = time.monotonic()
             try:
                 fn()
+                last_error = None
             except Exception as exc:
-                _emit_error(f"{name} worker error: {exc}", report_error)
+                message = f"{name} worker error: {exc}"
+                # Report a persistent failure once, not on every retry.
+                if message != last_error:
+                    last_error = message
+                    _emit_error(message, report_error)
 
             elapsed = time.monotonic() - started
             time.sleep(max(0.0, every_seconds - elapsed))

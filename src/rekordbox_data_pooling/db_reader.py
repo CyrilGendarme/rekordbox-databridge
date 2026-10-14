@@ -73,6 +73,30 @@ class RekordboxDBReader:
         WHERE c.ID = ?
     """
 
+    COLLECTION_QUERY = """
+        SELECT
+            c.ID,
+            c.Title,
+            a.Name  AS Artist,
+            al.Name AS Album,
+            g.Name  AS Genre,
+            lb.Name AS Label,
+            c.Commnt    AS Comment,
+            c.FolderPath,
+            c.Length    AS TotalTime,
+            c.BPM,
+            k.ScaleName AS Tonality,
+            c.Rating,
+            c.DJPlayCount AS PlayCount
+        FROM  djmdContent   c
+        LEFT JOIN djmdArtist  a  ON a.ID  = c.ArtistID
+        LEFT JOIN djmdAlbum   al ON al.ID = c.AlbumID
+        LEFT JOIN djmdGenre   g  ON g.ID  = c.GenreID
+        LEFT JOIN djmdLabel   lb ON lb.ID = c.LabelID
+        LEFT JOIN djmdKey     k  ON k.ID  = c.KeyID
+        ORDER BY c.Title COLLATE NOCASE
+    """
+
     CUE_QUERY = """
         SELECT InMsec, Color, Kind
         FROM   djmdCue
@@ -326,6 +350,30 @@ class RekordboxDBReader:
             logger.debug("_detect_history_deck_column failed: %s", exc)
 
         return self._history_deck_col
+
+    def get_all_tracks(self) -> list[TrackInfo]:
+        """Load the whole collection (one query, no cue points)."""
+        if not self._conn:
+            return []
+        rows = self._conn.execute(self.COLLECTION_QUERY).fetchall()
+        return [
+            TrackInfo(
+                track_id=r["ID"],
+                title=r["Title"],
+                artist=r["Artist"],
+                album=r["Album"],
+                genre=r["Genre"],
+                label=r["Label"],
+                comment=r["Comment"],
+                file_path=r["FolderPath"],
+                duration_ms=r["TotalTime"],
+                bpm=r["BPM"] / 100.0 if r["BPM"] else None,
+                key=r["Tonality"],
+                rating=r["Rating"],
+                play_count=r["PlayCount"],
+            )
+            for r in rows
+        ]
 
     def search_tracks(self, query: str, limit: int = 20) -> list[TrackInfo]:
         """Simple full-text search across title and artist."""
