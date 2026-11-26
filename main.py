@@ -59,6 +59,13 @@ def main():
     signal.signal(signal.SIGINT, _shutdown)
     signal.signal(signal.SIGTERM, _shutdown)
 
+    # Track events to the OBS middlewares on the LAN (auto-discovered, no IP to
+    # configure). On in every scenario; set EVENT_NETWORK=0 to disable.
+    if not collection_only and os.environ.get("EVENT_NETWORK", "1") != "0":
+        from output.to_network import NetworkEventPublisher
+
+        orchestrator.subscribe(NetworkEventPublisher().publish_track_event)
+
     if launch_scenario == "LIVE_CONSOLE_DASHBOARD":
         from output.to_console import build_console_table
 
