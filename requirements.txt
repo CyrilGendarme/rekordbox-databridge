@@ -4,3 +4,5 @@ sqlcipher3           # DBAPI2 driver pulled in by pyrekordbox; imported directly
 mido
 python-rtmidi
 rapidfuzz
+PyQt6>=6.6
+-e ./libs/tkinter-ui-kit[qt]

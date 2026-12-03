@@ -10,6 +10,14 @@ import signal
 import sys
 import threading
 import time
+from pathlib import Path
+
+# Shared UI kit lives in the libs/tkinter-ui-kit git submodule. Make it importable
+# even when it was not pip-installed (pip install -e "libs/tkinter-ui-kit[qt]").
+_UI_KIT_DIR = Path(__file__).resolve().parent / "libs" / "tkinter-ui-kit"
+if _UI_KIT_DIR.is_dir() and str(_UI_KIT_DIR) not in sys.path:
+    sys.path.insert(0, str(_UI_KIT_DIR))
+
 from rich.console import Console
 
 from src.rekordbox_data_pooling.models import Session
@@ -65,14 +73,17 @@ def main():
         orchestrator.subscribe(lambda event: console.print(build_console_table(event)))
 
     elif launch_scenario == "GUI":
+        from src.gui.qt_app import get_app
         from src.gui.main_window import MainWindow
         from output.to_ssh_event_push import Forwarder
 
+        get_app()  # one QApplication, themed with qt_ui_kit.apply_theme
         app = MainWindow()
+        collection_window = None
         if args.collection_gui:
             from src.gui.collection_window import CollectionWindow
 
-            CollectionWindow(on_push=orchestrator.push_track, master=app.root)
+            collection_window = CollectionWindow(on_push=orchestrator.push_track, master=app.root)
         app.run()
 
     elif launch_scenario == "SSH_EVENT_PUSH":
@@ -83,8 +94,10 @@ def main():
         orchestrator.subscribe(lambda event: forwarder.ssh_event_push(event))
 
     if args.collection_gui and launch_scenario != "GUI":
+        from src.gui.qt_app import get_app
         from src.gui.collection_window import CollectionWindow
 
+        get_app()  # one QApplication, themed with qt_ui_kit.apply_theme
         CollectionWindow(on_push=orchestrator.push_track).run()
         return
 
